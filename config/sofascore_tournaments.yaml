@@ -21,7 +21,7 @@ tournaments:
   Colombia Primera A Apertura: {}
   Colombia Primera A Clausura:
     enabled: false
-    note: "SofaScore lista hasta Clausura 2025 en este torneo; la de 2026 probablemente es otro ID. Pendiente de buscar."
+    note: "Desde 2026 SofaScore carga el año completo en el torneo 11539 ('Liga DIMAYOR 2026': max 4050 min, 47 PJ). Habilitarla duplicaría minutos."
   Ecuador LigaPro: {}
   Peru Liga 1: {}
   Uruguay Primera Division: {}

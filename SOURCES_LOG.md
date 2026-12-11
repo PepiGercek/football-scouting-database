@@ -179,7 +179,31 @@ Usos previstos: verificar a mano minutos/métricas de candidatos; referencia met
   Big 5 26/27 + 25/26 (PL 96668/76986, LaLiga 97268/77559, Bundesliga 97464/77333, Serie A 95836/76457, Ligue 1 96127/77356).
 - **`year` no es confiable**: Liga MX Clausura 2026 → `year: "25/26"`; Apertura 2025 → "25/26"; Apertura 2026 → "2026".
   No elegir temporadas por etiqueta: usar ID + nombre. A futuro: cargar fechas de inicio/fin de temporada.
-- Colombia: el torneo "Apertura" (11539) figura como "Liga DIMAYOR 2026" → verificar si cubre el año completo.
+- Colombia: el torneo "Apertura" (11539) figura como "Liga DIMAYOR 2026" → **verificado: año completo**
+  (máx. 4050 min y 47 PJ vs ~1900 min / 22 PJ de un torneo corto como Liga MX). La Clausura queda deshabilitada a propósito.
+
+## 2026-12-12 — Descarga en lote con `scripts/07_sofascore_collect.py` ✅
+
+24 ligas/temporadas, 0 errores, validación de posiciones OK en todas: CONMEBOL 9 (sin Paraguay), MLS, Liga MX Apertura 2026 +
+Clausura 2026, Big 5 + LaLiga 2 en 25/26 y 26/27. Entre 35 y 82 s por temporada (con pausas de 1.5-2.5 s entre páginas).
+26/27 a diciembre: máx. 1080-1440 min (12-16 PJ).
+
+## 2026-12-11 — SofaScore: bloqueo por volumen en la descarga de fichas ⚠️
+
+- `02 --all --position-group Defenders --min-minutes 300`: 2.820 jugadores únicos, 451 en caché, 2.369 a pedir.
+- Tras ~1.660 fichas sin fallos (pausa 1,5–2,5 s), **todas las siguientes fallaron**: 707 × `403 {'reason': 'challenge'}`
+  (defensa anti-bots). Ese día ya se habían hecho ~2.100 pedidos de fichas + la descarga en lote de estadísticas.
+- No se perdió nada: 2.113 fichas en el CSV; las 707 se reintentan con el modo incremental.
+- Problema del script: siguió pidiendo ~25 min estando bloqueado. **Corrección**: corte automático tras
+  `--max-blocked` (default 5) bloqueos seguidos y `--max-requests` para repartir descargas grandes en tandas.
+- Umbral exacto y duración del bloqueo: **no conocidos**. Pendiente medir cuándo vuelve a responder.
+
+## 2026-12-11 — Wikidata: 502 Bad Gateway en consultas por lotes ⚠️
+
+- Consulta de 2.240 fichas en lotes de 500: lotes 1 y 2 OK (667 con ficha en Wikidata), lote 3 → `502 Bad Gateway`
+  (error temporal del servicio SPARQL público). El script abortaba ante el primer error.
+- **Corrección**: lotes de 250, reintentos ante 429/500/502/503/504/timeout (esperas 5, 15, 30, 60 s) y,
+  si un lote sigue fallando, se informa y se continúa con los demás (resultado marcado como PARCIAL).
 
 ## 2026-12-11 — Transfermarkt vía LanusStats ⚠️ (no apto como base)
 
