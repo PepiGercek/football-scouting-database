@@ -1,0 +1,17 @@
+# Entorno virtual
+.venv/
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Datos y salidas generadas (se regeneran con los scripts; no se suben a GitHub)
+data/
+exports/
+reports/
+*.log
+
+# Secretos / configuración local
+.env

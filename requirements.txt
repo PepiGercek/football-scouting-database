@@ -1,0 +1,6 @@
+# Dependencias directas del proyecto.
+# Para congelar versiones exactas del entorno: python -m pip freeze > requirements-lock.txt
+lanusstats==2.1.13
+pandas
+requests
+beautifulsoup4
