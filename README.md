@@ -61,3 +61,4 @@ Reglas de búsqueda (`src/scouting/rules.py`) y vistas del esquema SQLite, con d
 | `scripts/04_test_wikidata.py` | Prueba Wikidata: cruce por ID de SofaScore, validación por fecha de nacimiento, ciudadanías múltiples |
 | `scripts/05_build_database.py` | Reconstruye `data/db/scouting.sqlite` desde `data/raw/` con el esquema de `src/scouting/db/schema.sql` |
 | `scripts/06_run_search.py` | Ejecuta una búsqueda de `config/searches/*.yaml` (ligas de `config/leagues.yaml`) y exporta candidatos + descartados con motivos |
+| `scripts/07_sofascore_collect.py` | Recolector propio de SofaScore: temporadas pedidas a SofaScore (no a la lista fija de LanusStats), por liga o grupo, guarda las respuestas originales. Reemplaza al 01 |

@@ -1,0 +1,45 @@
+# Torneos de SofaScore para scripts/07_sofascore_collect.py
+#
+# Clave = nombre de la liga (el mismo que en config/leagues.yaml).
+#   sofascore_tournament_id: ID del torneo en SofaScore. Si se omite, se toma de LanusStats
+#                            (solo para las ligas que LanusStats conoce).
+#   seasons_to_collect:      cuántas temporadas recientes descargar (las más nuevas según SofaScore).
+#   enabled: false           para saltear una liga (con nota del motivo).
+#
+# Las temporadas NO se toman de la lista fija de LanusStats (desactualizada): se piden a SofaScore.
+# Ligas de leagues.yaml que no figuran acá se reportan como "sin configuración".
+
+defaults:
+  seasons_to_collect: 1
+
+tournaments:
+  # --- CONMEBOL (temporada = año calendario) ---
+  Argentina Liga Profesional: {}
+  Brasileirão Série A: {}
+  Bolivia Division Profesional: {}
+  Chile Primera Division: {}
+  Colombia Primera A Apertura: {}
+  Colombia Primera A Clausura:
+    enabled: false
+    note: "SofaScore lista hasta Clausura 2025 en este torneo; la de 2026 probablemente es otro ID. Pendiente de buscar."
+  Ecuador LigaPro: {}
+  Peru Liga 1: {}
+  Uruguay Primera Division: {}
+  Venezuela Primera Division: {}
+  Paraguay Primera Division:
+    enabled: false
+    note: "No está en LanusStats. Pendiente: buscar y verificar el ID del torneo en SofaScore."
+
+  # --- Norteamérica ---
+  MLS: {}
+  Mexico LigaMX Apertura: {}     # última = Apertura 2026 (verificado 2026-12-12)
+  Mexico LigaMX Clausura: {}
+
+  # --- Europa (temporadas cruzadas): 2 = 26/27 en curso + 25/26 completa ---
+  Premier League: {seasons_to_collect: 2}
+  La Liga: {seasons_to_collect: 2}
+  Bundesliga: {seasons_to_collect: 2}
+  Serie A: {seasons_to_collect: 2}
+  Ligue 1: {seasons_to_collect: 2}
+  La Liga 2: {seasons_to_collect: 2}
+  # Resto de europa_tier2: pendiente de buscar y verificar IDs de torneo en SofaScore.

@@ -161,6 +161,26 @@ Usos previstos: verificar a mano minutos/métricas de candidatos; referencia met
 - Regla propuesta para "excluir brasileños": excluir si **cualquier** fuente indica BRA; si no hay dato de Wikidata,
   marcar nacionalidad como "verificación incompleta" (no asumir que no es brasileño).
 
+## 2026-12-12 — LanusStats: catálogo de temporadas desactualizado ⚠️
+
+- Las temporadas e IDs de SofaScore están **escritos a mano** en `LanusStats/functions.py` (2.1.13).
+- Últimas disponibles (al 2026-12-12): europeas **25/26** (falta 26/27 en curso), Colombia Clausura **2025**
+  (falta 2026), México Apertura **2025** (falta 2026). El resto de CONMEBOL y MLS llegan a 2026.
+- `SofaScore.scrape_league_stats` toma el ID de temporada de esa lista → **no puede descargar temporadas no listadas**.
+- Internamente usa `api/v1/unique-tournament/{tid}/season/{sid}/statistics?limit=100&offset=...&accumulation=...&fields=...&filters=position.in.{G~D~M~F}`
+  (máx. 20 páginas = 2000 jugadores). Se puede llamar igual con `sofascore_request` y IDs obtenidos de SofaScore.
+- Plan: obtener temporadas de SofaScore directamente (endpoint de temporadas del torneo, a probar) y usar un recolector propio
+  del endpoint de estadísticas. También habilitaría ligas ausentes en LanusStats (Paraguay, Portugal, Championship...).
+
+## 2026-12-12 — SofaScore: temporadas pedidas a la fuente (`scripts/07_sofascore_collect.py --list-seasons`) ✅
+
+- Endpoint `api/v1/unique-tournament/{tid}/seasons` devuelve `name`, `year`, `id`, de la más nueva a la más vieja.
+- Elegidas (más recientes): CONMEBOL y MLS "2026"; Liga MX Apertura 2026 (96191) y Clausura 2026 (87699);
+  Big 5 26/27 + 25/26 (PL 96668/76986, LaLiga 97268/77559, Bundesliga 97464/77333, Serie A 95836/76457, Ligue 1 96127/77356).
+- **`year` no es confiable**: Liga MX Clausura 2026 → `year: "25/26"`; Apertura 2025 → "25/26"; Apertura 2026 → "2026".
+  No elegir temporadas por etiqueta: usar ID + nombre. A futuro: cargar fechas de inicio/fin de temporada.
+- Colombia: el torneo "Apertura" (11539) figura como "Liga DIMAYOR 2026" → verificar si cubre el año completo.
+
 ## 2026-12-11 — Transfermarkt vía LanusStats ⚠️ (no apto como base)
 
 - `get_available_season_for_leagues`: Argentina `{'slug': 'superliga', 'id': 'AR1N'}`, Brasil `{'slug': 'campeonato-brasileiro-serie-a', 'id': 'BRA1'}`, `seasons: None`.

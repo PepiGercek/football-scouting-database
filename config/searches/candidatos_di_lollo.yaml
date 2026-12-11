@@ -6,8 +6,10 @@ name: candidatos_di_lollo
 reference_player:
   sofascore_id: 1217939          # Lautaro Di Lollo: siempre incluido en el CSV, marcado como referencia
 
-# Etiquetas de temporada tal como las nombra la fuente. Ligas europeas usan "25/26", etc.
-seasons: ["2026"]
+# Etiquetas de temporada tal como las nombra la fuente (campo "year" de SofaScore).
+# Europa: 25/26 (completa) + 26/27 (en curso); con sum_across_competitions los minutos se suman (~16 meses).
+# Aproximación hasta tener la ventana last_365_days (fase 2).
+seasons: ["2026", "25/26", "26/27"]
 
 # Grupos definidos en config/leagues.yaml
 league_groups: [conmebol_primera, norteamerica, europa_tier1, europa_tier2]
