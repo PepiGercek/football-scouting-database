@@ -257,8 +257,13 @@ Clausura 2026, Big 5 + LaLiga 2 en 25/26 y 26/27. Entre 35 y 82 s por temporada 
 - Decisión: SofaScore sigue como fuente principal (totales exactos, duelos aéreos, todos los jugadores).
   FotMob queda como validación cruzada de minutos. Sin recolector propio hasta revisar los términos.
 
-## Pendientes
+## Pendientes (actualizado 2026-12-11)
 
-- ⏳ SofaScore: Brasileirão 2026; etiquetado de posición por grupo.
-- ⏳ Transfermarkt: plantillas con posición, nacionalidad, valor y contrato (piloto ARG + BRA).
-- ⏳ Cruce de jugadores entre fuentes.
+- ⏳ SofaScore: 707 fichas de defensores sin descargar (bloqueo 403 'challenge'). Reintentar con `--max-requests 5`
+  y luego tandas de 800; después re-correr scripts 04 → 05 → 06.
+- ⏳ Minutos en los últimos 365 días (fase C): minutos por partido; hoy se usa la ventana por temporada.
+- ⏳ IDs de torneo en SofaScore: Paraguay y ligas europeas de segundo orden (`config/sofascore_tournaments.yaml`).
+- ⏳ Términos de uso de SofaScore y FotMob: lectura manual (no se pudieron leer desde la herramienta).
+- ℹ️ Colombia Clausura: cubierta por el torneo de año completo (11539); no habilitar el otro para no duplicar minutos.
+- ✅ Resueltos: Brasileirão 2026, etiquetado por posición, cruce entre fuentes (Wikidata), evaluación de FotMob.
+  Transfermarkt descartado como fuente de datos (licencia RSL `ai-all`); su ID solo llega vía Wikidata.
