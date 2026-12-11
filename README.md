@@ -50,3 +50,4 @@ tests/           pytest
 | `scripts/01_test_sofascore.py` | Descarga estadísticas de jugadores de una liga desde SofaScore (vía LanusStats), por grupo de posición, y las guarda en `data/raw/sofascore/` |
 | `scripts/02_sofascore_player_profiles.py` | Descarga (incremental) las fichas de jugador de SofaScore: posición detallada, país, nacimiento, altura, pie, contrato, valor estimado |
 | `scripts/03_build_pilot_csv.py` | Cruza estadísticas y fichas por ID de SofaScore, separa club de las estadísticas y club actual, exporta CSV + reporte del cruce |
+| `scripts/04_test_wikidata.py` | Prueba Wikidata: cruce por ID de SofaScore, validación por fecha de nacimiento, ciudadanías múltiples |

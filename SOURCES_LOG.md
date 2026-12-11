@@ -144,6 +144,23 @@ Usos previstos: verificar a mano minutos/métricas de candidatos; referencia met
   Braian Cufré). → **Los minutos para filtros deben sumarse por jugador entre ligas**, no por fila.
 - Di Lollo: fila completa y coherente (DC, 22.8 años, 189 cm, 7.2 M€ estimado SofaScore, contrato 2029-12-31, 2682 min).
 
+## 2026-12-11 — Wikidata (SPARQL) ✅ segunda fuente, cruce por ID
+
+`scripts/04_test_wikidata.py`. Licencia CC0. Endpoint https://query.wikidata.org/sparql (usar **POST**: con cientos de IDs, GET da 414).
+- Propiedades: **P12302 Sofascore player ID**, P13897 Sofascore team ID, P14699 SofaScore tournament ID,
+  P2446 Transfermarkt player ID, P7223 Transfermarkt team ID. Otras: P27 ciudadanía, P569 nacimiento, P298 ISO alpha-3.
+- Cobertura sobre 578 defensores únicos: **414 (72%)** — ARG 241/333, BRA 173/245. 0 IDs duplicados en ningún sentido.
+- Fecha de nacimiento: coincide 377, **difiere 37** (≈27 por 1-2 días, ≈10 por más: meses distintos, día/mes invertidos).
+  Verificado que no es error de conversión (texto y timestamp de SofaScore coinciden). Ninguna fuente es "la verdad":
+  conservar ambas y marcar conflicto.
+- **Doble nacionalidad: funciona, pero incompleta.**
+  - Confirma los casos sospechosos: Emiliano Amor ARG|SYR, Lucas Blondel CHE|ARG (SofaScore eligió la no argentina).
+  - Brasileños ocultos en SofaScore: Rafael Tolói ITA|BRA, Lucas Piton (SofaScore ITA, Wikidata solo BRA).
+  - Otros: Catalán CHL|ARG, David Martínez ARG|PRY, Federico Ricca URY|ITA, Thiago Silva FRA|BRA.
+  - Muchas fichas sin ciudadanía cargada (ej. Ignacio Abraham) → ausencia en Wikidata ≠ "no tiene otra nacionalidad".
+- Regla propuesta para "excluir brasileños": excluir si **cualquier** fuente indica BRA; si no hay dato de Wikidata,
+  marcar nacionalidad como "verificación incompleta" (no asumir que no es brasileño).
+
 ## 2026-12-11 — Transfermarkt vía LanusStats ⚠️ (no apto como base)
 
 - `get_available_season_for_leagues`: Argentina `{'slug': 'superliga', 'id': 'AR1N'}`, Brasil `{'slug': 'campeonato-brasileiro-serie-a', 'id': 'BRA1'}`, `seasons: None`.
