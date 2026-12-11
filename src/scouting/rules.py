@@ -59,6 +59,12 @@ def evaluate_player(r, search: dict) -> tuple[list[Issue], list[Issue]]:
     mv_cfg, min_cfg = search["market_value"], search["minutes"]
     age_cfg = search.get("age")  # opcional
 
+    # Liga excluida (opcional): se evalúa sobre la liga principal (la de más minutos).
+    # Los minutos de esa liga siguen contando para jugadores cuya liga principal es otra.
+    league = get("league")
+    if not is_missing(league) and league in set(search.get("exclude_leagues") or []):
+        reasons.append(("liga_excluida", f"liga principal excluida: {league}"))
+
     # Posición
     positions = parse_positions(get("positions_detailed"))
     wanted_pos = set(pos_cfg["any_of"])
@@ -108,6 +114,8 @@ def evaluate_player(r, search: dict) -> tuple[list[Issue], list[Issue]]:
     elif mv > mv_limit:
         flags.append(("valor_en_margen", f"valor {mv / 1e6:.1f}M supera {mv_limit / 1e6:.1f}M "
                                          f"(dentro del margen de {mv_cfg['tolerance_pct']}%)"))
+    elif mv_cfg.get("min") is not None and mv < mv_cfg["min"]:  # mínimo opcional (estricto: el mínimo exacto entra)
+        reasons.append(("valor_minimo", f"valor {mv / 1e3:.0f}k < {mv_cfg['min'] / 1e3:.0f}k"))
 
     # Minutos: "más de N" -> N exactos no alcanza. Sin dato -> motivo propio (no es 0 minutos)
     minutes = get("minutes_total")

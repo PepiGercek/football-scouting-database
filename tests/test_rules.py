@@ -19,8 +19,10 @@ SEARCH = {
         "unverified": "keep_flagged",
     },
     "age": {"max": 35, "missing": "keep_flagged"},
-    "market_value": {"max": 12_000_000, "currency": "EUR", "tolerance_pct": 10, "missing": "keep_flagged"},
+    "market_value": {"max": 12_000_000, "min": 500_000, "currency": "EUR", "tolerance_pct": 10,
+                     "missing": "keep_flagged"},
     "minutes": {"min": 900},
+    "exclude_leagues": ["Bolivia Division Profesional"],
 }
 
 
@@ -35,6 +37,7 @@ def player(**overrides) -> dict:
         "wikidata_age_completed": 25,
         "market_value": 5_000_000,
         "market_value_currency": "EUR",
+        "league": "Argentina Liga Profesional",
         "minutes_total": 2000,
         "n_competitions": 1,
         "team_id": 1,
@@ -114,6 +117,35 @@ def test_valor_y_margen(value, reason, flag):
     reasons, flags = codes(player(market_value=value))
     assert ("valor" in reasons) is reason
     assert ("valor_en_margen" in flags) is flag
+
+
+@pytest.mark.parametrize("value, excluded", [(499_999, True), (500_000, False), (215_000, True)])
+def test_valor_minimo(value, excluded):
+    reasons, _ = codes(player(market_value=value))
+    assert ("valor_minimo" in reasons) == excluded
+
+
+def test_valor_minimo_no_aplica_a_faltantes():  # sin valor: se marca, no se excluye por mínimo
+    reasons, flags = codes(player(market_value=None))
+    assert "valor_minimo" not in reasons and "sin_valor" in flags
+
+
+def test_sin_minimo_configurado_no_se_filtra():
+    cfg = {**SEARCH, "market_value": {k: v for k, v in SEARCH["market_value"].items() if k != "min"}}
+    reasons, _ = evaluate_player(player(market_value=50_000), cfg)
+    assert reasons == []
+
+
+# ---------- Ligas excluidas ----------
+def test_liga_principal_excluida():
+    reasons, _ = codes(player(league="Bolivia Division Profesional"))
+    assert reasons == {"liga_excluida"}
+
+
+def test_sin_ligas_excluidas_no_se_filtra():
+    cfg = {k: v for k, v in SEARCH.items() if k != "exclude_leagues"}
+    reasons, _ = evaluate_player(player(league="Bolivia Division Profesional"), cfg)
+    assert reasons == []
 
 
 def test_valor_faltante_se_marca():

@@ -14,6 +14,10 @@ seasons: ["2026", "25/26", "26/27"]
 # Grupos definidos en config/leagues.yaml
 league_groups: [conmebol_primera, norteamerica, europa_tier1, europa_tier2]
 
+# Ligas excluidas (opcional): se descarta al jugador si su liga PRINCIPAL (la de más minutos) está acá.
+# Los minutos jugados en estas ligas siguen sumando para jugadores cuya liga principal es otra.
+exclude_leagues: [Bolivia Division Profesional]
+
 position:
   group_prefilter: Defenders     # grupo de posición de la tabla de SofaScore (Goalkeepers/Defenders/Midfielders/Forwards)
   any_of: [DC]                   # entra si tiene alguna de estas posiciones detalladas (ej. "DC|DL" entra)
@@ -30,6 +34,7 @@ age:
 
 market_value:
   max: 12000000
+  min: 500000                    # opcional: por debajo se excluye (filtro grueso de nivel; el valor es una estimación)
   currency: EUR
   tolerance_pct: 10              # hasta 10% por encima del máximo: entra con flag; más allá: se excluye
   missing: keep_flagged          # sin valor de mercado: keep_flagged | exclude
@@ -41,3 +46,4 @@ minutes:
 
 output:
   per90: true                    # agrega métricas por 90' (los porcentajes y el rating no se convierten)
+  print_top: 25                  # filas a mostrar en pantalla (el CSV siempre tiene la lista completa)

@@ -47,6 +47,9 @@ def load_config(search_path: Path) -> tuple[dict, list[str]]:
     if unknown:
         raise ValueError(f"Grupos de ligas no definidos en {LEAGUES_PATH.name}: {unknown}")
     leagues = list(dict.fromkeys(name for g in search["league_groups"] for name in groups[g]))
+    bad = [lg for lg in search.get("exclude_leagues") or [] if lg not in leagues]
+    if bad:  # evita que un error de tipeo deje la exclusión sin efecto en silencio
+        raise ValueError(f"exclude_leagues no pertenece a los grupos de la búsqueda: {bad}")
     return search, leagues
 
 
@@ -212,11 +215,14 @@ def main() -> int:
           f"(+ referencia) | Con flags de revisión: {report['selected_with_flags']} | Descartados: {len(discarded)}")
     print("Motivos de exclusión (un jugador puede tener varios):", reason_counts)
     print("Flags de revisión en seleccionados:", flag_counts)
+    candidates = selected[~selected["is_reference"]]
+    print("Seleccionados por liga principal:", candidates["league"].value_counts().to_dict())
     show = ["name", "age", "positions_detailed", "all_nationalities", "market_value", "current_team",
-            "minutes_total", "review_flags"]
+            "league", "minutes_total", "review_flags"]
+    top = int(search.get("output", {}).get("print_top", 25))
     with pd.option_context("display.max_colwidth", 60, "display.width", 250):
-        print("\nSeleccionados:")
-        print(selected[show].to_string(index=False))
+        print(f"\nSeleccionados (primeros {top} de {len(candidates)} + referencia; lista completa en el CSV):")
+        print(selected[show].head(top + 1).to_string(index=False))
     print(f"\nCSV: {out_csv.relative_to(PROJECT_ROOT)}")
     print(f"Descartados: {disc_csv.relative_to(PROJECT_ROOT)}")
     print(f"Reporte: reports/search_{name}.json")
