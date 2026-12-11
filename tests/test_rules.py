@@ -1,0 +1,199 @@
+"""Tests de las reglas de búsqueda (src/scouting/rules.py).
+
+Los casos replican situaciones reales encontradas en el piloto (Tolói, Amor, Ramos Mingo, ...),
+pero los datos de cada test son mínimos y escritos a mano: no dependen de la base ni de internet.
+"""
+
+from datetime import date
+
+import pytest
+
+from scouting.rules import completed_years, evaluate_player, parse_nationalities, parse_positions
+
+# Configuración equivalente a config/searches/candidatos_di_lollo.yaml
+SEARCH = {
+    "position": {"group_prefilter": "Defenders", "any_of": ["DC"], "missing": "keep_flagged"},
+    "nationality": {
+        "include_any": ["ARG", "BOL", "BRA", "CHL", "COL", "ECU", "PER", "PRY", "URY", "VEN"],
+        "exclude_any": ["BRA"],
+        "unverified": "keep_flagged",
+    },
+    "age": {"max": 35, "missing": "keep_flagged"},
+    "market_value": {"max": 12_000_000, "currency": "EUR", "tolerance_pct": 10, "missing": "keep_flagged"},
+    "minutes": {"min": 900},
+}
+
+
+def player(**overrides) -> dict:
+    """Un central argentino que pasa todos los filtros. Cada test cambia solo lo que prueba."""
+    base = {
+        "position_group": "Defenders",
+        "positions_detailed": "DC",
+        "all_nationalities": "ARG",
+        "nationality_verification": "multi_source",
+        "age_completed": 25,
+        "wikidata_age_completed": 25,
+        "market_value": 5_000_000,
+        "market_value_currency": "EUR",
+        "minutes_total": 2000,
+        "n_competitions": 1,
+        "team_id": 1,
+        "current_team_id": 1,
+        "current_team": "Club",
+        "date_of_birth": "2001-01-01",
+        "wikidata_dob": "2001-01-01",
+    }
+    base.update(overrides)
+    return base
+
+
+def codes(p) -> tuple[set, set]:
+    reasons, flags = evaluate_player(p, SEARCH)
+    return {c for c, _ in reasons}, {c for c, _ in flags}
+
+
+def test_jugador_base_pasa_sin_motivos_ni_flags():
+    assert codes(player()) == (set(), set())
+
+
+# ---------- Nacionalidad ----------
+def test_doble_nacionalidad_con_brasil_se_excluye():  # caso Rafael Tolói (SofaScore: ITA)
+    reasons, _ = codes(player(all_nationalities="ITA,BRA"))
+    assert "nacionalidad_excluida" in reasons
+
+
+def test_doble_nacionalidad_conmebol_entra():  # caso Emiliano Amor (SofaScore: SYR)
+    reasons, _ = codes(player(all_nationalities="ARG,SYR"))
+    assert reasons == set()
+
+
+def test_nacionalidad_no_conmebol_se_excluye():
+    reasons, _ = codes(player(all_nationalities="ESP"))
+    assert "nacionalidad_fuera" in reasons
+
+
+def test_sin_nacionalidad_se_marca_no_se_excluye():
+    reasons, flags = codes(player(all_nationalities=None, nationality_verification="no_data"))
+    assert reasons == set()
+    assert "sin_nacionalidad" in flags
+
+
+def test_nacionalidad_solo_sofascore_se_marca():
+    reasons, flags = codes(player(nationality_verification="sofascore_only"))
+    assert reasons == set()
+    assert "nacionalidad_no_verificada" in flags
+
+
+def test_unverified_exclude_excluye():
+    search = {**SEARCH, "nationality": {**SEARCH["nationality"], "unverified": "exclude"}}
+    reasons, _ = evaluate_player(player(nationality_verification="sofascore_only"), search)
+    assert "nacionalidad_no_verificada" in {c for c, _ in reasons}
+
+
+# ---------- Minutos: "más de 900"; faltante != 0 ----------
+@pytest.mark.parametrize("minutes, excluded", [(900, True), (901, False), (0, True)])
+def test_limite_de_minutos(minutes, excluded):
+    reasons, _ = codes(player(minutes_total=minutes))
+    assert ("minutos" in reasons) is excluded
+
+
+def test_minutos_faltantes_tienen_motivo_propio():
+    reasons, _ = codes(player(minutes_total=float("nan")))
+    assert "sin_minutos" in reasons
+    assert "minutos" not in reasons  # no se trató como 0 minutos
+
+
+# ---------- Valor de mercado con margen del 10% ----------
+@pytest.mark.parametrize("value, reason, flag", [
+    (12_000_000, False, False),   # justo en el máximo
+    (12_400_000, False, True),    # caso Ramos Mingo: dentro del margen
+    (13_200_000, False, True),    # límite del margen (caso Viery)
+    (13_300_000, True, False),    # fuera del margen
+])
+def test_valor_y_margen(value, reason, flag):
+    reasons, flags = codes(player(market_value=value))
+    assert ("valor" in reasons) is reason
+    assert ("valor_en_margen" in flags) is flag
+
+
+def test_valor_faltante_se_marca():
+    reasons, flags = codes(player(market_value=None))
+    assert reasons == set()
+    assert "sin_valor" in flags
+
+
+def test_valor_cero_no_es_faltante():
+    reasons, flags = codes(player(market_value=0))
+    assert "sin_valor" not in flags
+
+
+def test_otra_moneda_no_se_compara():
+    _, flags = codes(player(market_value_currency="USD"))
+    assert "moneda" in flags
+
+
+# ---------- Posición ----------
+@pytest.mark.parametrize("positions, excluded", [("DC", False), ("DC|DL", False), ("DL|DC", False), ("DL", True)])
+def test_dc_entre_sus_posiciones(positions, excluded):
+    reasons, _ = codes(player(positions_detailed=positions))
+    assert ("posicion" in reasons) is excluded
+
+
+def test_grupo_distinto_se_excluye():
+    reasons, _ = codes(player(position_group="Midfielders"))
+    assert "grupo_posicion" in reasons
+
+
+def test_sin_posicion_detallada_se_marca():
+    reasons, flags = codes(player(positions_detailed=None))
+    assert reasons == set()
+    assert "sin_posicion_detallada" in flags
+
+
+# ---------- Edad ----------
+def test_edad_en_anios_cumplidos():
+    assert completed_years("1990-12-11", date(2026, 12, 10)) == 35  # día anterior al cumpleaños
+    assert completed_years("1990-12-11", date(2026, 12, 11)) == 36  # el día del cumpleaños
+    assert completed_years(None, date(2026, 12, 11)) is None
+    assert completed_years(float("nan"), date(2026, 12, 11)) is None
+
+
+@pytest.mark.parametrize("age, excluded", [(35, False), (36, True)])
+def test_limite_de_edad(age, excluded):
+    reasons, _ = codes(player(age_completed=age, wikidata_age_completed=age))
+    assert ("edad" in reasons) is excluded
+
+
+def test_conflicto_de_fecha_que_cambia_el_filtro_de_edad():
+    _, flags = codes(player(age_completed=35, wikidata_age_completed=36))
+    assert "edad_en_conflicto" in flags
+
+
+def test_sin_bloque_de_edad_no_se_filtra():
+    search = {k: v for k, v in SEARCH.items() if k != "age"}
+    reasons, _ = evaluate_player(player(age_completed=40), search)
+    assert reasons == []
+
+
+# ---------- Flags informativos ----------
+def test_club_actual_distinto():  # caso Mosquera / Lomónaco
+    _, flags = codes(player(current_team_id=2, current_team="Elche"))
+    assert "club_actual_distinto" in flags
+
+
+def test_varias_competiciones():  # caso Gabriel Rojas
+    _, flags = codes(player(n_competitions=2))
+    assert "varias_competiciones" in flags
+
+
+def test_motivos_se_acumulan():  # caso Thiago Silva: BRA y pocos minutos
+    reasons, _ = codes(player(all_nationalities="BRA,FRA", minutes_total=830))
+    assert {"nacionalidad_excluida", "minutos"} <= reasons
+
+
+# ---------- Parsers ----------
+def test_parsers():
+    assert parse_positions("DL|DC") == ["DL", "DC"]  # conserva el orden
+    assert parse_positions(None) == []
+    assert parse_nationalities("ARG,SYR") == {"ARG", "SYR"}
+    assert parse_nationalities(float("nan")) == set()

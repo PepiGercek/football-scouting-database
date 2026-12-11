@@ -43,6 +43,14 @@ tests/           pytest
 - Minutos: se distingue año calendario, temporada y últimos 365 días.
 - No se mezclan métricas de proveedores distintos sin verificar que sus definiciones sean compatibles.
 
+## Tests
+
+```powershell
+python -m pytest -v
+```
+
+Reglas de búsqueda (`src/scouting/rules.py`) y vistas del esquema SQLite, con datos mínimos escritos a mano (no requieren la base ni internet).
+
 ## Scripts
 
 | Script | Qué hace |

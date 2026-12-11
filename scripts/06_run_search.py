@@ -26,6 +26,9 @@ import pandas as pd
 import yaml
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PROJECT_ROOT / "src"))
+from scouting.rules import completed_years, evaluate_player, parse_positions  # noqa: E402
+
 DB_PATH = PROJECT_ROOT / "data" / "db" / "scouting.sqlite"
 LEAGUES_PATH = PROJECT_ROOT / "config" / "leagues.yaml"
 EXPORTS_DIR = PROJECT_ROOT / "exports"
@@ -35,18 +38,6 @@ REPORTS_DIR = PROJECT_ROOT / "reports"
 STATS_META = {"stat_id", "player_id", "competition_season_id", "team_id", "extraction_id",
               "accumulation", "position_group", "player_name_reported"}
 NOT_PER90 = {"minutesPlayed", "appearances", "rating"}   # + todo lo que termine en "Percentage"
-
-
-def completed_years(dob, on: date):
-    """Edad en años cumplidos ('YYYY-MM-DD' -> int). Sin fecha -> None (nunca 0)."""
-    if not isinstance(dob, str) or len(dob) < 10:
-        return None
-    d = date.fromisoformat(dob[:10])
-    return on.year - d.year - ((on.month, on.day) < (d.month, d.day))
-
-
-def age_ok(age, cfg: dict) -> bool:
-    return ("min" not in cfg or age >= cfg["min"]) and ("max" not in cfg or age <= cfg["max"])
 
 
 def load_config(search_path: Path) -> tuple[dict, list[str]]:
@@ -82,9 +73,7 @@ def main() -> int:
     search_path = Path(sys.argv[1])
     search, leagues = load_config(search_path)
     name, seasons = search["name"], [str(s) for s in search["seasons"]]
-    pos_cfg, nat_cfg = search["position"], search["nationality"]
-    age_cfg = search.get("age")  # opcional
-    mv_cfg, min_cfg = search["market_value"], search["minutes"]
+    pos_cfg, min_cfg = search["position"], search["minutes"]
     if min_cfg.get("window", "season") != "season":
         print("Solo está implementada la ventana 'season' (last_365_days: fase 2).")
         return 1
@@ -147,81 +136,14 @@ def main() -> int:
     df["age"] = ((pd.Timestamp(today) - dob).dt.days / 365.25).round(1)
     df["age_completed"] = df["date_of_birth"].map(lambda d: completed_years(d, today))
     df["wikidata_age_completed"] = df["wikidata_dob"].map(lambda d: completed_years(d, today))
-    pos_lists = df["positions_detailed"].fillna("").str.split("|").map(lambda xs: [x for x in xs if x])
+    pos_lists = df["positions_detailed"].map(parse_positions)
     df["primary_position"] = pos_lists.map(lambda xs: xs[0] if xs else None)
     wanted_pos = set(pos_cfg["any_of"])
     df["primary_is_target_position"] = pos_lists.map(lambda xs: (xs[0] in wanted_pos) if xs else None)
 
-    # 4) Evaluación de reglas: motivos de exclusión y flags de revisión
-    include_nat, exclude_nat = set(nat_cfg["include_any"]), set(nat_cfg["exclude_any"])
+    # 4) Evaluación de reglas (src/scouting/rules.py): motivos de exclusión y flags de revisión
     ref_id = str(search["reference_player"]["sofascore_id"])
-
-    def evaluate(r) -> tuple[list[tuple], list[tuple]]:
-        """Devuelve (motivos de exclusión, flags de revisión) como listas de (código, mensaje)."""
-        reasons, flags = [], []
-
-        def missing(policy, code, msg):  # dato faltante: excluir o marcar según la configuración
-            (flags if policy == "keep_flagged" else reasons).append((code, msg))
-
-        # Posición
-        group = pos_cfg.get("group_prefilter")
-        if group and r["position_group"] != group:
-            reasons.append(("grupo_posicion", f"grupo SofaScore {r['position_group']} != {group}"))
-        elif not pos_lists[r.name]:
-            missing(pos_cfg["missing"], "sin_posicion_detallada", "sin posición detallada")
-        elif not (set(pos_lists[r.name]) & wanted_pos):
-            reasons.append(("posicion", f"posición {r['positions_detailed']} sin {'/'.join(sorted(wanted_pos))}"))
-        # Nacionalidad
-        nats = set(str(r["all_nationalities"]).split(",")) if pd.notna(r["all_nationalities"]) else set()
-        if nats & exclude_nat:
-            reasons.append(("nacionalidad_excluida", f"nacionalidad excluida ({','.join(sorted(nats & exclude_nat))})"))
-        elif not nats:
-            missing(nat_cfg["unverified"], "sin_nacionalidad", "sin nacionalidad")
-        elif not nats & include_nat:
-            reasons.append(("nacionalidad_fuera", f"nacionalidad {','.join(sorted(nats))} fuera de la lista"))
-        if nats and r["nationality_verification"] != "multi_source":
-            missing(nat_cfg["unverified"], "nacionalidad_no_verificada",
-                    f"nacionalidad no verificada ({r['nationality_verification']})")
-        # Edad (bloque opcional)
-        if age_cfg:
-            a, wa = r["age_completed"], r["wikidata_age_completed"]
-            if pd.isna(a):
-                missing(age_cfg.get("missing", "keep_flagged"), "sin_edad", "sin fecha de nacimiento")
-            else:
-                if not age_ok(a, age_cfg):
-                    reasons.append(("edad", f"edad {int(a)} fuera de rango {age_cfg.get('min', '-')}-{age_cfg.get('max', '-')}"))
-                if pd.notna(wa) and age_ok(a, age_cfg) != age_ok(wa, age_cfg):
-                    flags.append(("edad_en_conflicto",
-                                  f"con la fecha de Wikidata tendría {int(wa)} años y el filtro de edad cambiaría"))
-        # Valor de mercado (con margen opcional: apenas por encima del máximo = flag, no exclusión)
-        mv = r["market_value"]
-        mv_limit = mv_cfg["max"]
-        mv_soft = mv_limit * (1 + mv_cfg.get("tolerance_pct", 0) / 100)
-        if pd.isna(mv):
-            missing(mv_cfg["missing"], "sin_valor", "sin valor de mercado")
-        elif r["market_value_currency"] != mv_cfg["currency"]:
-            flags.append(("moneda", f"moneda {r['market_value_currency']} != {mv_cfg['currency']} (no comparado)"))
-        elif mv > mv_soft:
-            reasons.append(("valor", f"valor {mv / 1e6:.1f}M > {mv_soft / 1e6:.1f}M"))
-        elif mv > mv_limit:
-            flags.append(("valor_en_margen", f"valor {mv / 1e6:.1f}M supera {mv_limit / 1e6:.1f}M "
-                                             f"(dentro del margen de {mv_cfg['tolerance_pct']}%)"))
-        # Minutos
-        if pd.isna(r["minutes_total"]):
-            reasons.append(("sin_minutos", "sin minutos"))
-        elif r["minutes_total"] <= min_cfg["min"]:
-            reasons.append(("minutos", f"minutos {int(r['minutes_total'])} <= {min_cfg['min']}"))
-        # Flags informativos
-        if r["n_competitions"] > 1:
-            flags.append(("varias_competiciones",
-                          f"jugó en {r['n_competitions']} competiciones (métricas solo de la principal)"))
-        if pd.notna(r["current_team_id"]) and pd.notna(r["team_id"]) and r["current_team_id"] != r["team_id"]:
-            flags.append(("club_actual_distinto", f"club actual distinto: {r['current_team']}"))
-        if pd.notna(r["date_of_birth"]) and pd.notna(r["wikidata_dob"]) and r["date_of_birth"] != r["wikidata_dob"]:
-            flags.append(("conflicto_nacimiento", f"fecha de nacimiento en conflicto (Wikidata {r['wikidata_dob']})"))
-        return reasons, flags
-
-    results = df.apply(evaluate, axis=1)
+    results = df.apply(lambda r: evaluate_player(r, search), axis=1)
     df["exclusion_reasons"] = results.map(lambda x: "; ".join(m for _, m in x[0]) or None)
     df["review_flags"] = results.map(lambda x: "; ".join(m for _, m in x[1]) or None)
     df["_reason_codes"] = results.map(lambda x: [c for c, _ in x[0]])
