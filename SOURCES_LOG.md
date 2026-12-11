@@ -229,9 +229,36 @@ Clausura 2026, Big 5 + LaLiga 2 en 25/26 y 26/27. Entre 35 y 82 s por temporada 
 - **Actualizaciones pausadas: datos hasta 2026-07-06** (valoraciones hasta 2026-06-12). Sin fecha de reanudación.
 - Uso posible: respaldo / histórico / tabla de IDs de Transfermarkt. No sirve como fuente de valores actuales.
 
+## 2026-12-11 — FotMob ⚠️ útil como validación, no como fuente principal (por ahora)
+
+- **LanusStats → FotMob desactualizado**: catálogo fijo hasta 2025 (Argentina id 112, Brasil id 268), y el
+  endpoint `api/leagueseasondeepstats` que usa `get_players_stats_season` **ya no existe** (falla con 2025 y 2026;
+  la respuesta es la página de error de Chrome, aunque la librería lo informe como "bloqueo"). Además usa un
+  navegador (nodriver). `api/leagues?id=112` sí respondió.
+- **Temporadas reales** (`leagues?id=112` → `stats.seasonStatLinks`): 2026 = TournamentId **1000000477**, dividido en
+  grupos `Apertura` y `Clausura` (mismo ID). SofaScore trata 2026 como una sola temporada.
+- **JSON estáticos sin navegador** (`requests`, 200, application/json):
+  - `https://data.fotmob.com/stats/112/season/1000000477/<Grupo>/topstats.json` → 71 estadísticas, solo top 3 cada una.
+  - `.../<Grupo>/<stat>.json` → lista completa (ej. Clausura `mins_played` 842 filas, `interception` 419).
+  - Campos por fila: `ParticiantId` (ID de jugador, con la errata de la fuente), `ParticipantName`, `TeamId`,
+    `TeamName`, `StatValue`, `SubStatValue`, `MinutesPlayed`, `MatchesPlayed`, `Positions` (códigos numéricos).
+- **Minutos compatibles con SofaScore**: Di Lollo (FotMob ID **1385954**) Apertura 1.200 + Clausura 1.482 = **2.682**,
+  idéntico a SofaScore 2026. Año completo = suma de grupos.
+- **`<stat>.json` sin grupo**: Di Lollo 2.112 min / 24 PJ → no coincide con ningún grupo ni con la suma.
+  **Ventana desconocida: no usar.**
+- **Métricas por 90, redondeadas a 1 decimal** (ej. intercepciones Di Lollo 1,0 y 0,9): los totales no se recuperan
+  exactos (≈28 reconstruido vs 27 en SofaScore). Las listas incluyen valores 0,0 pero solo ~400 de ~830 jugadores:
+  probable **mínimo de minutos para figurar** (no verificado). **Ausente = faltante, nunca 0.**
+- Métricas útiles para centrales: `interception`, `effective_clearance`, `total_tackle`, `outfielder_block`,
+  `ball_recovery`, `defensive_contributions`, `accurate_long_balls`, `error_lead_to_shot`. **No hay duelos aéreos.**
+- **robots.txt**: `www.fotmob.com` → `Disallow: /api/*` para `User-agent: *` (permitido solo a buscadores).
+  `data.fotmob.com` no tiene robots (403 AccessDenied de almacenamiento). **Términos de uso: pendiente lectura manual**
+  (https://www.fotmob.com/terms).
+- Decisión: SofaScore sigue como fuente principal (totales exactos, duelos aéreos, todos los jugadores).
+  FotMob queda como validación cruzada de minutos. Sin recolector propio hasta revisar los términos.
+
 ## Pendientes
 
 - ⏳ SofaScore: Brasileirão 2026; etiquetado de posición por grupo.
 - ⏳ Transfermarkt: plantillas con posición, nacionalidad, valor y contrato (piloto ARG + BRA).
-- ⏳ FotMob: `get_players_stats_season`.
 - ⏳ Cruce de jugadores entre fuentes.
