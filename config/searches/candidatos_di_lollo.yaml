@@ -22,9 +22,14 @@ nationality:
   exclude_any: [BRA]             # se excluye si CUALQUIER fuente indica BRA (incluye dobles nacionalidades)
   unverified: keep_flagged       # nacionalidad solo de SofaScore / sin dato: keep_flagged | exclude
 
+age:
+  max: 35                        # años cumplidos a la fecha de ejecución (35,9 entra; 36 no). También admite min.
+  missing: keep_flagged          # sin fecha de nacimiento: keep_flagged | exclude
+
 market_value:
   max: 12000000
   currency: EUR
+  tolerance_pct: 10              # hasta 10% por encima del máximo: entra con flag; más allá: se excluye
   missing: keep_flagged          # sin valor de mercado: keep_flagged | exclude
 
 minutes:

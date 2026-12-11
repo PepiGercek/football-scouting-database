@@ -37,6 +37,18 @@ STATS_META = {"stat_id", "player_id", "competition_season_id", "team_id", "extra
 NOT_PER90 = {"minutesPlayed", "appearances", "rating"}   # + todo lo que termine en "Percentage"
 
 
+def completed_years(dob, on: date):
+    """Edad en años cumplidos ('YYYY-MM-DD' -> int). Sin fecha -> None (nunca 0)."""
+    if not isinstance(dob, str) or len(dob) < 10:
+        return None
+    d = date.fromisoformat(dob[:10])
+    return on.year - d.year - ((on.month, on.day) < (d.month, d.day))
+
+
+def age_ok(age, cfg: dict) -> bool:
+    return ("min" not in cfg or age >= cfg["min"]) and ("max" not in cfg or age <= cfg["max"])
+
+
 def load_config(search_path: Path) -> tuple[dict, list[str]]:
     search = yaml.safe_load(search_path.read_text(encoding="utf-8"))
     groups = yaml.safe_load(LEAGUES_PATH.read_text(encoding="utf-8"))["groups"]
@@ -71,6 +83,7 @@ def main() -> int:
     search, leagues = load_config(search_path)
     name, seasons = search["name"], [str(s) for s in search["seasons"]]
     pos_cfg, nat_cfg = search["position"], search["nationality"]
+    age_cfg = search.get("age")  # opcional
     mv_cfg, min_cfg = search["market_value"], search["minutes"]
     if min_cfg.get("window", "season") != "season":
         print("Solo está implementada la ventana 'season' (last_365_days: fase 2).")
@@ -129,8 +142,11 @@ def main() -> int:
     df = (df.merge(prof, on="player_id", how="left").merge(wd, on="player_id", how="left")
             .merge(nat, on="player_id", how="left").merge(ids, on="player_id", how="left"))
     df["name"] = df["profile_name"].fillna(df["player_name_reported"])
+    today = date.today()
     dob = pd.to_datetime(df["date_of_birth"], errors="coerce")
-    df["age"] = ((pd.Timestamp(date.today()) - dob).dt.days / 365.25).round(1)
+    df["age"] = ((pd.Timestamp(today) - dob).dt.days / 365.25).round(1)
+    df["age_completed"] = df["date_of_birth"].map(lambda d: completed_years(d, today))
+    df["wikidata_age_completed"] = df["wikidata_dob"].map(lambda d: completed_years(d, today))
     pos_lists = df["positions_detailed"].fillna("").str.split("|").map(lambda xs: [x for x in xs if x])
     df["primary_position"] = pos_lists.map(lambda xs: xs[0] if xs else None)
     wanted_pos = set(pos_cfg["any_of"])
@@ -166,14 +182,30 @@ def main() -> int:
         if nats and r["nationality_verification"] != "multi_source":
             missing(nat_cfg["unverified"], "nacionalidad_no_verificada",
                     f"nacionalidad no verificada ({r['nationality_verification']})")
-        # Valor de mercado
+        # Edad (bloque opcional)
+        if age_cfg:
+            a, wa = r["age_completed"], r["wikidata_age_completed"]
+            if pd.isna(a):
+                missing(age_cfg.get("missing", "keep_flagged"), "sin_edad", "sin fecha de nacimiento")
+            else:
+                if not age_ok(a, age_cfg):
+                    reasons.append(("edad", f"edad {int(a)} fuera de rango {age_cfg.get('min', '-')}-{age_cfg.get('max', '-')}"))
+                if pd.notna(wa) and age_ok(a, age_cfg) != age_ok(wa, age_cfg):
+                    flags.append(("edad_en_conflicto",
+                                  f"con la fecha de Wikidata tendría {int(wa)} años y el filtro de edad cambiaría"))
+        # Valor de mercado (con margen opcional: apenas por encima del máximo = flag, no exclusión)
         mv = r["market_value"]
+        mv_limit = mv_cfg["max"]
+        mv_soft = mv_limit * (1 + mv_cfg.get("tolerance_pct", 0) / 100)
         if pd.isna(mv):
             missing(mv_cfg["missing"], "sin_valor", "sin valor de mercado")
         elif r["market_value_currency"] != mv_cfg["currency"]:
             flags.append(("moneda", f"moneda {r['market_value_currency']} != {mv_cfg['currency']} (no comparado)"))
-        elif mv > mv_cfg["max"]:
-            reasons.append(("valor", f"valor {mv / 1e6:.1f}M > {mv_cfg['max'] / 1e6:.1f}M"))
+        elif mv > mv_soft:
+            reasons.append(("valor", f"valor {mv / 1e6:.1f}M > {mv_soft / 1e6:.1f}M"))
+        elif mv > mv_limit:
+            flags.append(("valor_en_margen", f"valor {mv / 1e6:.1f}M supera {mv_limit / 1e6:.1f}M "
+                                             f"(dentro del margen de {mv_cfg['tolerance_pct']}%)"))
         # Minutos
         if pd.isna(r["minutes_total"]):
             reasons.append(("sin_minutos", "sin minutos"))
@@ -207,7 +239,7 @@ def main() -> int:
             if c not in NOT_PER90 and not c.endswith("Percentage"):
                 df[f"{c}_p90"] = (df[c] / mins * 90).round(3)
 
-    front = ["is_reference", "review_flags", "name", "age", "date_of_birth", "height_cm", "preferred_foot",
+    front = ["is_reference", "review_flags", "name", "age", "age_completed", "date_of_birth", "height_cm", "preferred_foot",
              "positions_detailed", "primary_position", "primary_is_target_position",
              "all_nationalities", "sofascore_country", "wikidata_citizenships", "nationality_verification",
              "market_value", "market_value_currency", "market_value_kind", "contract_until",
