@@ -52,3 +52,4 @@ tests/           pytest
 | `scripts/03_build_pilot_csv.py` | Cruza estadísticas y fichas por ID de SofaScore, separa club de las estadísticas y club actual, exporta CSV + reporte del cruce |
 | `scripts/04_test_wikidata.py` | Prueba Wikidata: cruce por ID de SofaScore, validación por fecha de nacimiento, ciudadanías múltiples |
 | `scripts/05_build_database.py` | Reconstruye `data/db/scouting.sqlite` desde `data/raw/` con el esquema de `src/scouting/db/schema.sql` |
+| `scripts/06_run_search.py` | Ejecuta una búsqueda de `config/searches/*.yaml` (ligas de `config/leagues.yaml`) y exporta candidatos + descartados con motivos |

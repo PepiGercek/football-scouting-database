@@ -1,0 +1,36 @@
+# Búsqueda: posibles reemplazantes de Lautaro Di Lollo (DC, Boca Juniors)
+# Ejecutar: python scripts/06_run_search.py config/searches/candidatos_di_lollo.yaml
+
+name: candidatos_di_lollo
+
+reference_player:
+  sofascore_id: 1217939          # Lautaro Di Lollo: siempre incluido en el CSV, marcado como referencia
+
+# Etiquetas de temporada tal como las nombra la fuente. Ligas europeas usan "25/26", etc.
+seasons: ["2026"]
+
+# Grupos definidos en config/leagues.yaml
+league_groups: [conmebol_primera, norteamerica, europa_tier1, europa_tier2]
+
+position:
+  group_prefilter: Defenders     # grupo de posición de la tabla de SofaScore (Goalkeepers/Defenders/Midfielders/Forwards)
+  any_of: [DC]                   # entra si tiene alguna de estas posiciones detalladas (ej. "DC|DL" entra)
+  missing: keep_flagged          # sin posición detallada: keep_flagged | exclude
+
+nationality:
+  include_any: [ARG, BOL, BRA, CHL, COL, ECU, PER, PRY, URY, VEN]   # CONMEBOL
+  exclude_any: [BRA]             # se excluye si CUALQUIER fuente indica BRA (incluye dobles nacionalidades)
+  unverified: keep_flagged       # nacionalidad solo de SofaScore / sin dato: keep_flagged | exclude
+
+market_value:
+  max: 12000000
+  currency: EUR
+  missing: keep_flagged          # sin valor de mercado: keep_flagged | exclude
+
+minutes:
+  min: 900                       # estrictamente mayor que este valor ("más de 900 minutos")
+  window: season                 # season (last_365_days: fase 2)
+  sum_across_competitions: true  # suma minutos de todas las competiciones de la búsqueda (ej. Racing + Cruzeiro)
+
+output:
+  per90: true                    # agrega métricas por 90' (los porcentajes y el rating no se convierten)

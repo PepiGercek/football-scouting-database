@@ -4,3 +4,4 @@ lanusstats==2.1.13
 pandas
 requests
 beautifulsoup4
+pyyaml

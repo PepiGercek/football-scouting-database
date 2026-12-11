@@ -1,0 +1,53 @@
+# Clasificación de ligas para las búsquedas. Editable: el código no tiene ligas escritas.
+#
+# Los nombres deben coincidir con el nombre de la competición en la base
+# (hoy = el nombre de liga de LanusStats/SofaScore, ej. "Argentina Liga Profesional").
+# Un nombre que no esté cargado en la base aparece en el reporte de cobertura como "no cargada":
+# no rompe la búsqueda, pero el resultado queda explícitamente incompleto.
+#
+# Marcados con (*) = no disponibles en LanusStats 2.1.13: requieren otra vía de recolección.
+
+groups:
+  conmebol_primera:
+    - Argentina Liga Profesional
+    - Brasileirão Série A
+    - Bolivia Division Profesional
+    - Chile Primera Division
+    - Colombia Primera A Apertura
+    - Colombia Primera A Clausura
+    - Ecuador LigaPro
+    - Paraguay Primera Division        # (*)
+    - Peru Liga 1
+    - Uruguay Primera Division
+    - Venezuela Primera Division
+
+  norteamerica:
+    - MLS
+    - Mexico LigaMX Apertura
+    - Mexico LigaMX Clausura
+
+  europa_tier1:
+    - Premier League
+    - La Liga
+    - Bundesliga
+    - Serie A
+    - Ligue 1
+
+  # Segundo orden = ligas fuertes fuera de las 5 grandes + segundas divisiones de las 5 grandes
+  europa_tier2:
+    # Ligas fuertes fuera de las 5 grandes
+    - Liga Portugal                    # (*)
+    - Eredivisie                       # (*)
+    - Belgian Pro League               # (*)
+    - Turkish Super Lig                # (*)
+    - Greek Super League               # (*)
+    - Danish Superliga                 # (*)
+    - Scottish Premiership             # (*)
+    - Austrian Bundesliga              # (*)
+    - Swiss Super League               # (*)
+    # Segundas divisiones de las 5 grandes
+    - La Liga 2
+    - Championship                     # (*)
+    - 2. Bundesliga                    # (*)
+    - Serie B                          # (*)
+    - Ligue 2                          # (*)
