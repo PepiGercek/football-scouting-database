@@ -22,6 +22,7 @@ import sys
 from datetime import date, datetime, timezone
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import yaml
 
@@ -143,7 +144,8 @@ def main() -> int:
     df.loc[df["date_of_birth"].isna() & df["wikidata_dob"].notna(), "dob_source"] = "wikidata"
     df["date_of_birth"] = df["date_of_birth"].fillna(df["wikidata_dob"])
     dob = pd.to_datetime(df["date_of_birth"], errors="coerce")
-    df["age"] = ((pd.Timestamp(today) - dob).dt.days / 365.25).round(1)
+    # Truncado (no redondeado): 21,97 años se muestra 21,9, coherente con los años cumplidos del filtro
+    df["age"] = ((pd.Timestamp(today) - dob).dt.days / 365.25 * 10).apply(np.floor) / 10
     pos_lists = df["positions_detailed"].map(parse_positions)
     df["primary_position"] = pos_lists.map(lambda xs: xs[0] if xs else None)
     wanted_pos = set(pos_cfg["any_of"])

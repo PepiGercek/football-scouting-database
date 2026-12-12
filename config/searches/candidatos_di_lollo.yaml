@@ -16,7 +16,7 @@ league_groups: [conmebol_primera, norteamerica, europa_tier1, europa_tier2]
 
 # Ligas excluidas (opcional): se descarta al jugador si su liga PRINCIPAL (la de más minutos) está acá.
 # Los minutos jugados en estas ligas siguen sumando para jugadores cuya liga principal es otra.
-exclude_leagues: [Bolivia Division Profesional]
+exclude_leagues: [Bolivia Division Profesional, Venezuela Primera Division]
 
 position:
   group_prefilter: Defenders     # grupo de posición de la tabla de SofaScore (Goalkeepers/Defenders/Midfielders/Forwards)
