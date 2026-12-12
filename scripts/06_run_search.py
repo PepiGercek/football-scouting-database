@@ -135,10 +135,15 @@ def main() -> int:
             .merge(nat, on="player_id", how="left").merge(ids, on="player_id", how="left"))
     df["name"] = df["profile_name"].fillna(df["player_name_reported"])
     today = date.today()
-    dob = pd.to_datetime(df["date_of_birth"], errors="coerce")
-    df["age"] = ((pd.Timestamp(today) - dob).dt.days / 365.25).round(1)
+    # Edad para los filtros: SofaScore y Wikidata por separado (las reglas deciden y marcan el respaldo)
     df["age_completed"] = df["date_of_birth"].map(lambda d: completed_years(d, today))
     df["wikidata_age_completed"] = df["wikidata_dob"].map(lambda d: completed_years(d, today))
+    # Fecha mostrada: la de SofaScore; si falta, la de Wikidata, con su origen en dob_source
+    df["dob_source"] = df["date_of_birth"].notna().map({True: "sofascore", False: None})
+    df.loc[df["date_of_birth"].isna() & df["wikidata_dob"].notna(), "dob_source"] = "wikidata"
+    df["date_of_birth"] = df["date_of_birth"].fillna(df["wikidata_dob"])
+    dob = pd.to_datetime(df["date_of_birth"], errors="coerce")
+    df["age"] = ((pd.Timestamp(today) - dob).dt.days / 365.25).round(1)
     pos_lists = df["positions_detailed"].map(parse_positions)
     df["primary_position"] = pos_lists.map(lambda xs: xs[0] if xs else None)
     wanted_pos = set(pos_cfg["any_of"])
@@ -164,7 +169,7 @@ def main() -> int:
             if c not in NOT_PER90 and not c.endswith("Percentage"):
                 df[f"{c}_p90"] = (df[c] / mins * 90).round(3)
 
-    front = ["is_reference", "review_flags", "name", "age", "age_completed", "date_of_birth", "height_cm", "preferred_foot",
+    front = ["is_reference", "review_flags", "name", "age", "age_completed", "date_of_birth", "dob_source", "height_cm", "preferred_foot",
              "positions_detailed", "primary_position", "primary_is_target_position",
              "all_nationalities", "sofascore_country", "wikidata_citizenships", "nationality_verification",
              "market_value", "market_value_currency", "market_value_kind", "contract_until",

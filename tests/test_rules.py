@@ -201,6 +201,21 @@ def test_conflicto_de_fecha_que_cambia_el_filtro_de_edad():
     assert "edad_en_conflicto" in flags
 
 
+def test_sin_fecha_en_sofascore_usa_wikidata_y_marca():
+    reasons, flags = codes(player(age_completed=None, wikidata_age_completed=30))
+    assert reasons == set() and flags == {"edad_solo_wikidata"}
+
+
+def test_edad_de_wikidata_tambien_filtra():
+    reasons, flags = codes(player(age_completed=None, wikidata_age_completed=38))
+    assert reasons == {"edad"} and "edad_solo_wikidata" in flags
+
+
+def test_sin_fecha_en_ninguna_fuente():
+    reasons, flags = codes(player(age_completed=None, wikidata_age_completed=None))
+    assert "sin_edad" in flags and "edad" not in reasons
+
+
 def test_sin_bloque_de_edad_no_se_filtra():
     search = {k: v for k, v in SEARCH.items() if k != "age"}
     reasons, _ = evaluate_player(player(age_completed=40), search)

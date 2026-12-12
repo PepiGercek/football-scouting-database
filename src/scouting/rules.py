@@ -92,8 +92,14 @@ def evaluate_player(r, search: dict) -> tuple[list[Issue], list[Issue]]:
     # Edad (bloque opcional)
     if age_cfg:
         a, wa = get("age_completed"), get("wikidata_age_completed")
-        if is_missing(a):
+        if is_missing(a) and is_missing(wa):
             missing(age_cfg.get("missing", "keep_flagged"), "sin_edad", "sin fecha de nacimiento")
+        elif is_missing(a):
+            # Respaldo: sin fecha en SofaScore se usa la de Wikidata (una sola fuente: queda marcado)
+            flags.append(("edad_solo_wikidata", f"edad {int(wa)} según Wikidata (sin fecha en SofaScore)"))
+            if not age_ok(wa, age_cfg):
+                reasons.append(("edad", f"edad {int(wa)} (Wikidata) fuera de rango "
+                                        f"{age_cfg.get('min', '-')}-{age_cfg.get('max', '-')}"))
         else:
             if not age_ok(a, age_cfg):
                 reasons.append(("edad", f"edad {int(a)} fuera de rango {age_cfg.get('min', '-')}-{age_cfg.get('max', '-')}"))
