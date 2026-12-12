@@ -266,7 +266,12 @@ SELECT p.player_id,
                THEN 'sofascore_only'
            WHEN EXISTS (SELECT 1 FROM cur c
                          WHERE c.player_id = p.player_id AND c.source = 'wikidata')
-               THEN 'multi_source'
+                AND EXISTS (SELECT 1 FROM cur c
+                             WHERE c.player_id = p.player_id AND c.source = 'sofascore')
+               THEN 'multi_source'                  -- dos fuentes aportan nacionalidad
+           WHEN EXISTS (SELECT 1 FROM cur c
+                         WHERE c.player_id = p.player_id AND c.source = 'wikidata')
+               THEN 'wikidata_only'                 -- sin ficha de SofaScore: una sola fuente
            ELSE 'wikidata_without_citizenship'
        END AS nationality_verification
 FROM players p;

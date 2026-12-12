@@ -268,14 +268,21 @@ def main() -> int:
     print(f"IDs SofaScore con varias fichas Wikidata: {len(dup_sofa)} | fichas Wikidata con varios IDs SofaScore: {len(dup_qid)}")
 
     cols = ["profile_name", "scope", "country_alpha3", "wikidata_qid", "date_of_birth", "wd_dob", "wd_citizenships_iso3"]
-    hidden = m[(m["wd_has_brazil"] == True) & (m["country_alpha3"] != "BRA")]
+    # "Ocultos" = SofaScore informa OTRO país. Sin ficha (país vacío) no es oculto: se cuenta aparte.
+    has_sofa_country = m["country_alpha3"].notna()
+    hidden = m[(m["wd_has_brazil"] == True) & has_sofa_country & (m["country_alpha3"] != "BRA")]
     print(f"\nBrasileños 'ocultos' (BRA en Wikidata, otro país en SofaScore): {len(hidden)}")
     if not hidden.empty:
         print(hidden[cols].to_string(index=False))
-    conmebol_hidden = m[(m["wd_has_conmebol"] == True) & ~m["country_alpha3"].isin(CONMEBOL)]
+    conmebol_hidden = m[(m["wd_has_conmebol"] == True) & has_sofa_country & ~m["country_alpha3"].isin(CONMEBOL)]
     print(f"\nCONMEBOL 'ocultos' (ciudadanía CONMEBOL en Wikidata, país no CONMEBOL en SofaScore): {len(conmebol_hidden)}")
     if not conmebol_hidden.empty:
         print(conmebol_hidden[cols].head(40).to_string(index=False))
+    no_profile = m[~has_sofa_country & (m["wd_n_citizenships"] > 0)]
+    if not no_profile.empty:
+        print(f"\nSin país en SofaScore (sin ficha) pero con ciudadanía en Wikidata: {len(no_profile)} "
+              f"(BRA: {int((no_profile['wd_has_brazil'] == True).sum())}, "
+              f"CONMEBOL: {int((no_profile['wd_has_conmebol'] == True).sum())}). Fuente única: no verificada.")
     ref = m[m["sofascore_player_id"] == REFERENCE_PLAYER_ID]
     if not ref.empty:
         print("\nControl Di Lollo:")

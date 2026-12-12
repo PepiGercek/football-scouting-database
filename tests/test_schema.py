@@ -77,6 +77,10 @@ def test_nacionalidades_de_varias_fuentes(con):  # caso Tolói: SofaScore ITA, W
     ("INSERT INTO player_nationalities VALUES (3, 'sofascore', 'ARG', 3);"
      "INSERT INTO player_source_ids VALUES (3, 'wikidata', 'Q3', 'wikidata_P12302', 4);",
      "wikidata_without_citizenship"),
+    # sin ficha de SofaScore, nacionalidad solo de Wikidata (caso --from-stats): una sola fuente, no verificada
+    ("INSERT INTO player_source_ids VALUES (3, 'wikidata', 'Q3', 'wikidata_P12302', 4);"
+     "INSERT INTO player_nationalities VALUES (3, 'wikidata', 'ARG', 4);",
+     "wikidata_only"),
 ])
 def test_estado_de_verificacion_de_nacionalidad(con, setup, expected):
     con.executescript(setup)
