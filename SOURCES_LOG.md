@@ -257,6 +257,32 @@ Clausura 2026, Big 5 + LaLiga 2 en 25/26 y 26/27. Entre 35 y 82 s por temporada 
 - Decisión: SofaScore sigue como fuente principal (totales exactos, duelos aéreos, todos los jugadores).
   FotMob queda como validación cruzada de minutos. Sin recolector propio hasta revisar los términos.
 
+## 2026-12-12 — SofaScore: bloqueo de IP confirmado ⚠️
+
+- Pruebas con `--max-requests 5` el 2026-12-11 (noche) y el 2026-12-12: 5/5 × `403 challenge`; el corte automático
+  frenó en el acto (no se acumulan pedidos).
+- **Navegador desde la misma PC**: `https://api.sofascore.com/api/v1/player/1217939` → `{"error": {"code": 403,
+  "reason": "challenge"}}`. El bloqueo **no es de la librería**: es de la IP (o de cómo SofaScore la ve), para toda la API.
+- **Decisión: no cambiar de red para eludir el bloqueo.** Esperar, probar una vez por día con `--max-requests 5`
+  y, cuando se levante, tandas de ≤300 fichas por día (el bloqueo apareció tras ~1.660 fichas seguidas).
+- Mientras tanto: `04_test_wikidata.py --from-stats` consulta Wikidata con los IDs de los CSV de estadísticas,
+  sin necesitar la ficha de SofaScore (nacionalidad y fecha de nacimiento para parte de los 707 sin ficha).
+
+## 2026-12-12 — Fuentes alternativas evaluadas (solo lectura de documentación) ⏳
+
+- **API-Football** (api-football.com): fuente oficial con API key. **La documentación no se pudo leer** desde la
+  herramienta de Claude (403 en /pricing y /documentation-v3). Plan gratis, límites, campos por jugador
+  (duelos aéreos, xG), cobertura y términos: **sin verificar**. Pendiente: leerlo en el navegador o probar una consulta.
+- **Reep Register** (reep.football): registro de **IDs** entre proveedores, no de estadísticas.
+  - Descarga gratuita (Parquet / CSV.gz / DuckDB ~321 MB), licencia **CC0 1.0** (uso libre, también comercial;
+    cita solicitada como cortesía). Aclara que CC0 no otorga derechos sobre el material de terceros.
+  - Incluye IDs de SofaScore (~703 mil filas), API-Football (~831 mil), Transfermarkt, Opta, Wyscout, FBref,
+    StatsBomb; Wikidata como "overlay"; FotMob mencionado pero sin cifra propia.
+  - Cobertura de ligas sudamericanas **no confirmada** en el texto (mapa interactivo no legible); verificar en
+    `https://reep.football/coverage` o consultando la descarga.
+  - Utilidad posible: cruzar SofaScore ↔ API-Football / FotMob, hoy sin puente (Wikidata no lo cubre o no está comprobado).
+  - API: evaluación gratis 30 días (clave por email); producción paga. No hace falta para la descarga.
+
 ## Pendientes (actualizado 2026-12-11)
 
 - ⏳ SofaScore: 707 fichas de defensores sin descargar (bloqueo 403 'challenge'). Reintentar con `--max-requests 5`
@@ -264,6 +290,7 @@ Clausura 2026, Big 5 + LaLiga 2 en 25/26 y 26/27. Entre 35 y 82 s por temporada 
 - ⏳ Minutos en los últimos 365 días (fase C): minutos por partido; hoy se usa la ventana por temporada.
 - ⏳ IDs de torneo en SofaScore: Paraguay y ligas europeas de segundo orden (`config/sofascore_tournaments.yaml`).
 - ⏳ Términos de uso de SofaScore y FotMob: lectura manual (no se pudieron leer desde la herramienta).
+- ⏳ API-Football: leer documentación y términos en el navegador. Reep Register: verificar cobertura sudamericana.
 - ℹ️ Colombia Clausura: cubierta por el torneo de año completo (11539); no habilitar el otro para no duplicar minutos.
 - ✅ Resueltos: Brasileirão 2026, etiquetado por posición, cruce entre fuentes (Wikidata), evaluación de FotMob.
   Transfermarkt descartado como fuente de datos (licencia RSL `ai-all`); su ID solo llega vía Wikidata.

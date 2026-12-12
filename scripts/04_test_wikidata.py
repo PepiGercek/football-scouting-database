@@ -10,10 +10,14 @@ Pasos:
 Jugadores consultados:
   - por defecto: TODAS las fichas descargadas en data/raw/sofascore/players/*.json
   - con --input: los de un CSV con columnas sofascore_player_id, profile_name, league, date_of_birth, country_alpha3
+  - con --from-stats: los IDs de los CSV de estadísticas más recientes de cada liga/temporada (no hace falta
+    la ficha de SofaScore; útil si faltan fichas). Filtros opcionales: --position-group y --min-minutes (por fila).
+    Fecha de nacimiento y país se completan desde la ficha cuando existe.
 
 Uso:
     python scripts/04_test_wikidata.py
     python scripts/04_test_wikidata.py --input exports/defensores_arg_bra_2026_piloto.csv
+    python scripts/04_test_wikidata.py --from-stats --position-group Defenders --min-minutes 300
 
 Salidas:
     data/raw/wikidata/<timestamp>_properties.json                  (respuesta SPARQL original)
@@ -33,7 +37,8 @@ import requests
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 RAW_DIR = PROJECT_ROOT / "data" / "raw" / "wikidata"
-PROFILES_DIR = PROJECT_ROOT / "data" / "raw" / "sofascore" / "players"
+SOFASCORE_RAW = PROJECT_ROOT / "data" / "raw" / "sofascore"
+PROFILES_DIR = SOFASCORE_RAW / "players"
 PROCESSED_DIR = PROJECT_ROOT / "data" / "processed" / "wikidata"
 SPARQL_URL = "https://query.wikidata.org/sparql"
 # Wikidata pide un User-Agent descriptivo. Genérico, sin datos personales.
@@ -111,6 +116,35 @@ def players_from_profiles() -> pd.DataFrame:
     return pd.DataFrame(out)
 
 
+def players_from_stats(group, min_minutes: int) -> pd.DataFrame:
+    """IDs de los CSV de estadísticas más recientes de cada <liga>/<temporada>, con la ficha si existe."""
+    frames = []
+    for season_dir in sorted(d for d in SOFASCORE_RAW.glob("*/*") if d.is_dir() and d.parent.name != "players"):
+        files = sorted(season_dir.glob("*_players_total.csv"))
+        if not files:
+            continue
+        st = pd.read_csv(files[-1])
+        if group:
+            if "position_group" not in st.columns:
+                print(f"  (omitido, sin position_group) {files[-1].relative_to(PROJECT_ROOT)}")
+                continue
+            st = st[st["position_group"] == group]
+        st = st[st["minutesPlayed"] >= min_minutes]
+        frames.append(pd.DataFrame({"sofascore_player_id": st["id"].astype(int), "stats_name": st["player"],
+                                    "scope": f"{season_dir.parent.name}/{season_dir.name}"}))
+    if not frames:
+        return pd.DataFrame()
+    ids = pd.concat(frames).drop_duplicates("sofascore_player_id")
+    prof = players_from_profiles()
+    if prof.empty:
+        prof = pd.DataFrame(columns=["sofascore_player_id", "profile_name", "date_of_birth", "country_alpha3"])
+    out = ids.merge(prof.drop(columns="scope", errors="ignore"), on="sofascore_player_id", how="left")
+    print(f"  IDs desde estadísticas: {len(out)} | con ficha SofaScore: {int(out['profile_name'].notna().sum())} "
+          f"| sin ficha: {int(out['profile_name'].isna().sum())}")
+    out["profile_name"] = out["profile_name"].fillna(out.pop("stats_name"))
+    return out
+
+
 def lookup_query(ids: list[int], sofa_pid: str, tm_pid) -> str:
     values = " ".join(f'"{i}"' for i in ids)
     tm_line = f"OPTIONAL {{ ?item wdt:{tm_pid} ?tm . }}" if tm_pid else ""
@@ -136,8 +170,15 @@ GROUP BY ?sofa ?item
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--input", help="CSV con sofascore_player_id (por defecto: todas las fichas descargadas)")
+    src = parser.add_mutually_exclusive_group()
+    src.add_argument("--input", help="CSV con sofascore_player_id (por defecto: todas las fichas descargadas)")
+    src.add_argument("--from-stats", action="store_true",
+                     help="IDs desde los CSV de estadísticas (no requiere fichas de SofaScore)")
+    parser.add_argument("--position-group", help="Con --from-stats: Goalkeepers/Defenders/Midfielders/Forwards")
+    parser.add_argument("--min-minutes", type=int, default=0, help="Con --from-stats: mínimo de minutos por fila")
     args = parser.parse_args()
+    if (args.position_group or args.min_minutes) and not args.from_stats:
+        parser.error("--position-group y --min-minutes solo se usan con --from-stats")
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
 
     # 0) Jugadores a consultar
@@ -145,6 +186,9 @@ def main() -> int:
         players = pd.read_csv(PROJECT_ROOT / args.input, encoding="utf-8-sig").drop_duplicates("sofascore_player_id")
         players["scope"] = players["league"]
         origin = Path(args.input).stem
+    elif args.from_stats:
+        players = players_from_stats(args.position_group, args.min_minutes)
+        origin = "_".join(["stats", (args.position_group or "allpositions").lower(), f"min{args.min_minutes}"])
     else:
         players = players_from_profiles()
         origin = "all_profiles"
