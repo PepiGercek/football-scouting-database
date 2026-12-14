@@ -1,0 +1,75 @@
+# Perfil de rol: "central para Boca" (llegar y rendir: dominio aéreo, defensa del área, salida larga).
+# Nota: Gustavo Gómez NO es la vara estadística de este perfil (su valor -jerarquía, títulos,
+# Libertadores- no está en estas métricas de liga local); queda como control para mostrar el contraste.
+# Ejecutar: python scripts/08_score_candidates.py config/roles/central_para_boca.yaml
+# (antes correr scripts/06_run_search.py con la búsqueda indicada en `search`).
+#
+# El score ORDENA a los candidatos de la búsqueda; no descarta a nadie (eso lo hacen los filtros).
+#
+# Método:
+#   - Cada métrica se compara contra el GRUPO DE COMPARACIÓN (pool) de la misma liga del jugador
+#     (score.normalize: league): z-score = (valor - media de su liga) / desvío de su liga.
+#     invert: true -> se da vuelta el signo (menos es mejor: veces regateado, errores).
+#   - score_raw = promedio ponderado de los z-scores disponibles.
+#     Una métrica faltante NO cuenta como 0: se omite y se informa la cobertura de peso
+#     (score_weight_coverage). Si la cobertura es menor a min_weight_coverage, no hay score.
+#   - score_0_100 = percentil del score_raw entre todos los centrales del pool (0-100).
+#   - score_adjusted = score_0_100 × coeficiente de la liga principal (config/league_coefficients.yaml).
+#   - pct_<métrica> = percentil (rango medio) de cada métrica dentro de su liga, para la revisión manual.
+#
+# Métricas: nombres de columna originales de SofaScore. Se usan las de la competición PRINCIPAL
+# del jugador (la de más minutos) con los minutos de esa misma competición.
+#   per90: true  -> total / minutos * 90
+#   per90: false -> porcentaje tal cual
+#   columns: [a, b] -> se suman antes (si falta alguna, la métrica queda faltante)
+
+name: central_para_boca
+label: Central para Boca (reemplazo de Di Lollo)
+search: config/searches/candidatos_di_lollo.yaml     # candidatos = exports/<name de la búsqueda>.csv
+league_coefficients: config/league_coefficients.yaml
+
+# Grupo de comparación: TODOS los centrales de las ligas/temporadas de la búsqueda (sin las ligas
+# excluidas), sin filtros de nacionalidad, valor ni edad: es la vara de la posición.
+pool:
+  positions_any_of: [DC]
+  min_minutes: 900            # minutos en la competición principal, estrictamente mayor
+  small_pool_warning: 50
+  small_league_warning: 25    # aviso si una liga tiene menos centrales que esto (normalización por liga)
+
+score:
+  normalize: league           # league = cada central contra los de SU liga (corrige el estilo de cada liga);
+                              # all = todos juntos. Con league se agregan columnas global_* para comparar.
+  min_weight_coverage: 0.8    # fracción mínima del peso total con dato para calcular el score
+
+output:
+  top_n: 15                   # exports/<search>_top15.csv
+  print_top: 25
+
+# Jugadores de control: se informa su puesto en cada corrida (no cambian el cálculo).
+controls:
+  - {sofascore_id: 220833,  name: Gustavo Gómez}       # ideal "de mercado" (Palmeiras), no estadístico
+  - {sofascore_id: 1217939, name: Lautaro Di Lollo}    # jugador a reemplazar (referencia)
+  - {sofascore_id: 989201,  name: Damián Fernández}    # destacado por un analista (Defensa y Justicia)
+  - {sofascore_id: 871788,  name: Francisco Álvarez}   # suena en Boca (Argentinos Juniors)
+
+metrics:
+  # Juego aéreo
+  - {label: Duelos aéreos ganados /90, category: Juego aéreo, column: aerialDuelsWon, per90: true, weight: 3}
+  - {label: Duelos aéreos ganados %, category: Juego aéreo, column: aerialDuelsWonPercentage, per90: false, weight: 3}
+  # Defensa del área
+  - {label: Despejes /90, category: Defensa del área, column: clearances, per90: true, weight: 2}
+  - {label: Intercepciones /90, category: Defensa del área, column: interceptions, per90: true, weight: 2}
+  - {label: Remates bloqueados /90, category: Defensa del área, column: blockedShots, per90: true, weight: 1}
+  - {label: Entradas /90, category: Defensa del área, column: tackles, per90: true, weight: 1}
+  # Duelos 1 vs 1
+  - {label: Duelos en el piso ganados %, category: Duelos 1 vs 1, column: groundDuelsWonPercentage, per90: false, weight: 2}
+  - {label: Veces regateado /90, category: Duelos 1 vs 1, column: dribbledPast, per90: true, weight: 2, invert: true}
+  # Salida
+  - {label: Pases largos precisos /90, category: Salida, column: accurateLongBalls, per90: true, weight: 3}
+  - {label: Pases largos precisos %, category: Salida, column: accurateLongBallsPercentage, per90: false, weight: 1}
+  - {label: Pases precisos %, category: Salida, column: accuratePassesPercentage, per90: false, weight: 1}
+  - {label: Pases precisos al último tercio /90, category: Salida, column: accurateFinalThirdPasses, per90: true, weight: 1}
+  # Errores
+  - {label: Errores que terminan en remate o gol /90, category: Errores, columns: [errorLeadToShot, errorLeadToGoal], per90: true, weight: 1, invert: true}
+  # Gol
+  - {label: Goles /90, category: Gol, column: goals, per90: true, weight: 1}

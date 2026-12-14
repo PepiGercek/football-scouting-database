@@ -1,0 +1,48 @@
+# Coeficiente de nivel por liga para el score ajustado (scripts/08_score_candidates.py).
+#   score_adjusted = score_0_100 × coeficiente de la liga PRINCIPAL del jugador.
+#
+# Estado: TODOS EN 1,0 = sin ajuste (score_adjusted == score_0_100).
+# Pendiente: definir los valores, a criterio propio o desde una fuente verificada
+# (anotar acá cuál y con qué fecha). Los nombres deben coincidir con config/leagues.yaml.
+
+default: 1.0      # para una liga que no esté en la lista (el script lo avisa)
+source: "sin ajuste (todos en 1,0)"
+
+coefficients:
+  # CONMEBOL
+  Argentina Liga Profesional: 1.0
+  Brasileirão Série A: 1.0
+  Bolivia Division Profesional: 1.0
+  Chile Primera Division: 1.0
+  Colombia Primera A Apertura: 1.0
+  Colombia Primera A Clausura: 1.0
+  Ecuador LigaPro: 1.0
+  Paraguay Primera Division: 1.0
+  Peru Liga 1: 1.0
+  Uruguay Primera Division: 1.0
+  Venezuela Primera Division: 1.0
+  # Norteamérica
+  MLS: 1.0
+  Mexico LigaMX Apertura: 1.0
+  Mexico LigaMX Clausura: 1.0
+  # Europa, primer orden
+  Premier League: 1.0
+  La Liga: 1.0
+  Bundesliga: 1.0
+  Serie A: 1.0
+  Ligue 1: 1.0
+  # Europa, segundo orden
+  Liga Portugal: 1.0
+  Eredivisie: 1.0
+  Belgian Pro League: 1.0
+  Turkish Super Lig: 1.0
+  Greek Super League: 1.0
+  Danish Superliga: 1.0
+  Scottish Premiership: 1.0
+  Austrian Bundesliga: 1.0
+  Swiss Super League: 1.0
+  La Liga 2: 1.0
+  Championship: 1.0
+  2. Bundesliga: 1.0
+  Serie B: 1.0
+  Ligue 2: 1.0

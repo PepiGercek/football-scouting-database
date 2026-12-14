@@ -292,7 +292,21 @@ Clausura 2026, Big 5 + LaLiga 2 en 25/26 y 26/27. Entre 35 y 82 s por temporada 
   `sin_valor` 214 → 4, `edad_solo_wikidata` 134 → 0, `nacionalidad_no_verificada` 153 → 60.
 - Para futuras descargas grandes: mantener `--max-requests 300` por día.
 
+## 2026-12-14 — SofaScore: liga uruguaya sin métricas defensivas ⚠️
+
+- En `uruguay_primera_division/2026` faltan para el **100% de los jugadores** (539): `interceptions`,
+  `tackles`, `groundDuelsWonPercentage` y `errorLeadToGoal`. Ninguna otra liga cargada tiene ese hueco
+  (control: columnas con > 50% faltante por liga/temporada).
+- Es un hueco de cobertura de la fuente para toda la liga, no de jugadores puntuales. Se tratan como
+  faltantes, nunca como 0.
+- Efecto: en el score de rol (`scripts/08_score_candidates.py`) los 11 centrales candidatos de Uruguay
+  quedan **sin score** (cubren el 75% del peso, el mínimo es 80%) y van a revisión manual.
+- Alternativas a evaluar: FotMob como fuente de validación para esas métricas (ver su entrada).
+
 ## Pendientes (actualizado 2026-12-14)
+
+- ⏳ Copas internacionales (Libertadores, Sudamericana; Champions/Europa League): hoy solo hay datos de liga
+  local. Jugadores como Gustavo Gómez pueden rendir distinto en copa. Verificar si SofaScore las ofrece.
 
 - ⏳ Minutos en los últimos 365 días (fase C): minutos por partido; hoy se usa la ventana por temporada.
 - ⏳ IDs de torneo en SofaScore: Paraguay y ligas europeas de segundo orden (`config/sofascore_tournaments.yaml`).

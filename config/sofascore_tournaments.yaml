@@ -42,4 +42,8 @@ tournaments:
   Serie A: {seasons_to_collect: 2}
   Ligue 1: {seasons_to_collect: 2}
   La Liga 2: {seasons_to_collect: 2}
+  # Europa segundo orden. IDs verificados el 2026-12-14 con --list-seasons (el nombre de la temporada es de esa liga).
+  Liga Portugal: {sofascore_tournament_id: 238, seasons_to_collect: 2}
+  Eredivisie: {sofascore_tournament_id: 37, seasons_to_collect: 2}
+  Belgian Pro League: {sofascore_tournament_id: 38, seasons_to_collect: 2}   # playoffs incluidos en el mismo torneo (25/26: máx. 3600 min, 41 PJ)
   # Resto de europa_tier2: pendiente de buscar y verificar IDs de torneo en SofaScore.
