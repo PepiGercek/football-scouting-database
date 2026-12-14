@@ -283,14 +283,22 @@ Clausura 2026, Big 5 + LaLiga 2 en 25/26 y 26/27. Entre 35 y 82 s por temporada 
   - Utilidad posible: cruzar SofaScore ↔ API-Football / FotMob, hoy sin puente (Wikidata no lo cubre o no está comprobado).
   - API: evaluación gratis 30 días (clave por email); producción paga. No hace falta para la descarga.
 
-## Pendientes (actualizado 2026-12-11)
+## 2026-12-14 — SofaScore: fichas completas ✅
 
-- ⏳ SofaScore: 707 fichas de defensores sin descargar (bloqueo 403 'challenge'). Reintentar con `--max-requests 5`
-  y luego tandas de 800; después re-correr scripts 04 → 05 → 06.
+- El bloqueo se levantó el 2026-12-12 (prueba con `--max-requests 5`: 5/5 sin fallos).
+- Las 707 fichas pendientes se bajaron en tres días (300 + 300 + 101) sin fallos, sin cambiar de red:
+  2.820 de 2.820 fichas de defensores (≥300 min).
+- Re-corridos 04 (`--from-stats`) → 05 → 06: búsqueda Di Lollo 395 → 210 seleccionados (+ referencia);
+  `sin_valor` 214 → 4, `edad_solo_wikidata` 134 → 0, `nacionalidad_no_verificada` 153 → 60.
+- Para futuras descargas grandes: mantener `--max-requests 300` por día.
+
+## Pendientes (actualizado 2026-12-14)
+
 - ⏳ Minutos en los últimos 365 días (fase C): minutos por partido; hoy se usa la ventana por temporada.
 - ⏳ IDs de torneo en SofaScore: Paraguay y ligas europeas de segundo orden (`config/sofascore_tournaments.yaml`).
 - ⏳ Términos de uso de SofaScore y FotMob: lectura manual (no se pudieron leer desde la herramienta).
 - ⏳ API-Football: leer documentación y términos en el navegador. Reep Register: verificar cobertura sudamericana.
 - ℹ️ Colombia Clausura: cubierta por el torneo de año completo (11539); no habilitar el otro para no duplicar minutos.
-- ✅ Resueltos: Brasileirão 2026, etiquetado por posición, cruce entre fuentes (Wikidata), evaluación de FotMob.
+- ✅ Resueltos: Brasileirão 2026, etiquetado por posición, cruce entre fuentes (Wikidata), evaluación de FotMob,
+  fichas SofaScore de los 2.820 defensores (bloqueo superado con tandas de ≤300/día).
   Transfermarkt descartado como fuente de datos (licencia RSL `ai-all`); su ID solo llega vía Wikidata.
