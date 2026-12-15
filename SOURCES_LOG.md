@@ -303,13 +303,50 @@ Clausura 2026, Big 5 + LaLiga 2 en 25/26 y 26/27. Entre 35 y 82 s por temporada 
   quedan **sin score** (cubren el 75% del peso, el mínimo es 80%) y van a revisión manual.
 - Alternativas a evaluar: FotMob como fuente de validación para esas métricas (ver su entrada).
 
-## Pendientes (actualizado 2026-12-14)
+## 2026-12-14/15 — SofaScore: Liga Portugal, Eredivisie y Belgian Pro League ✅
+
+- IDs de torneo (no están en LanusStats) verificados con `07_sofascore_collect.py --list-seasons`:
+  Liga Portugal **238**, Eredivisie **37** ("VriendenLoterij Eredivisie 25/26"), Belgian Pro League **38**
+  ("Pro League"). Temporadas 25/26 (completa) + 26/27 (en curso).
+- Bélgica: los **playoffs van en el mismo torneo** (25/26: máx. 3.600 min, 41 PJ). No hay riesgo de duplicar minutos.
+- Fichas de defensores nuevos (≥300 min): 448, bajadas en tres tandas (100 + 48 el 14, 300 el 15) sin fallos.
+  Total: 3.276 de 3.276. Desde ahora usar siempre `--max-age-days 30` (con el default de 7 días el script
+  vuelve a pedir fichas ya descargadas).
+- Resultado: pool de centrales 1.340 (Portugal 71, Eredivisie 71, Bélgica 67); búsqueda Di Lollo 216 candidatos
+  (6 de estas ligas). Descartes revisados: Ordóñez y Araújo (valor €36M), Otamendi (38 años), laterales
+  (A. Núñez, Y. Medina, D. Rivas); Rodrigo Abascal por valor €380k < €500k (valor de SofaScore posiblemente
+  desactualizado: revisar a mano).
+
+## 2026-12-14 — Coeficientes por liga para el score de rol ✅ (criterio propio + Opta como referencia)
+
+- Para qué: con el score normalizado por liga (`config/roles/central_para_boca.yaml`), el mejor central de cada
+  liga queda igual; el coeficiente de liga (`config/league_coefficients.yaml`) corrige por nivel.
+- **Valor de mercado mediano por liga: descartado.** Mide poder económico, no nivel (ponía MLS y Liga MX por
+  encima de Argentina).
+- **Opta Power Rankings** (theanalyst.com, artículo "strongest leagues", actualización del 2026-07-27):
+  cubre ligas de todo el mundo, rating 0–100 por club, liga = promedio de sus clubes. La tabla es una imagen o
+  widget (la herramienta no la lee); se consultó a mano desde capturas el 2026-12-14. Condiciones de uso no
+  encontradas (`/terms-of-use` da 404): **no se copia la tabla al repo**, solo los coeficientes derivados.
+- **Fórmula** (escala propia): `coef = 0,65 + 0,35 × (rating_liga − rating_Perú) / (rating_Premier − rating_Perú)`
+  (Perú 0,65 – Premier 1,00). Coincide en general con el borrador por criterio propio. Diferencias: Portugal
+  debajo de Argentina y Bélgica, Paraguay arriba de Uruguay.
+- **ClubElo** (clubelo.com): API abierta en CSV. En sus listados aparecen clubes de Argentina, Colombia, Perú,
+  Ecuador, Chile y Bolivia, pero no hay ninguna frase que declare su cobertura. Pendiente: probar un pedido a
+  la API (si cubre Sudamérica, es una alternativa abierta a Opta).
+- **KickAlgor, ranking CONMEBOL** (por resultados en copas internacionales): visto solo en resultados de
+  búsqueda, sin leerlo directamente. Útil como control del orden dentro de Sudamérica.
+- **Paper Glicko-2** (arXiv 2310.11459, 2023): ratings de ligas de Europa y Sudamérica; referencia de método.
+
+## Pendientes (actualizado 2026-12-15)
 
 - ⏳ Copas internacionales (Libertadores, Sudamericana; Champions/Europa League): hoy solo hay datos de liga
   local. Jugadores como Gustavo Gómez pueden rendir distinto en copa. Verificar si SofaScore las ofrece.
 
 - ⏳ Minutos en los últimos 365 días (fase C): minutos por partido; hoy se usa la ventana por temporada.
-- ⏳ IDs de torneo en SofaScore: Paraguay y ligas europeas de segundo orden (`config/sofascore_tournaments.yaml`).
+- ⏳ IDs de torneo en SofaScore: Paraguay y el resto de Europa de segundo orden (Turquía, Grecia, Dinamarca,
+  Escocia, Austria, Suiza, Championship, 2. Bundesliga, Serie B, Ligue 2) (`config/sofascore_tournaments.yaml`).
+  Portugal, Eredivisie y Bélgica: hechos.
+- ⏳ ClubElo: probar la API para ver si cubre Sudamérica (alternativa abierta para los coeficientes de liga).
 - ⏳ Términos de uso de SofaScore y FotMob: lectura manual (no se pudieron leer desde la herramienta).
 - ⏳ API-Football: leer documentación y términos en el navegador. Reep Register: verificar cobertura sudamericana.
 - ℹ️ Colombia Clausura: cubierta por el torneo de año completo (11539); no habilitar el otro para no duplicar minutos.

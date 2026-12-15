@@ -1,48 +1,52 @@
 # Coeficiente de nivel por liga para el score ajustado (scripts/08_score_candidates.py).
 #   score_adjusted = score_0_100 × coeficiente de la liga PRINCIPAL del jugador.
 #
-# Estado: TODOS EN 1,0 = sin ajuste (score_adjusted == score_0_100).
-# Pendiente: definir los valores, a criterio propio o desde una fuente verificada
-# (anotar acá cuál y con qué fecha). Los nombres deben coincidir con config/leagues.yaml.
+# Por qué hace falta: con score.normalize: league cada central se compara con los de SU liga,
+# así que sin coeficiente el mejor de Perú vale lo mismo que el mejor de la Premier.
+#
+# Método (2026-12-14): escala PROPIA con posiciones según Opta Power Rankings.
+#   - Rango elegido por nosotros: Peru Liga 1 = 0.65, Premier League = 1.00 (cuánto vale jugar en una
+#     liga más fuerte es una decisión de scouting, no un dato).
+#   - Cada liga se ubica linealmente dentro de ese rango según su rating promedio de liga en
+#     Opta Power Rankings ("league average rating"; theanalyst.com, consultado a mano el 2026-12-14):
+#       coef = 0.65 + 0.35 × (rating_liga - rating_Perú) / (rating_Premier - rating_Perú)
+#   - Por debajo de Perú se extrapola (Bolivia, Venezuela; igual están excluidas de la búsqueda).
+#   - No se copia la tabla de Opta (datos de Stats Perform, condiciones de uso no encontradas):
+#     solo se guardan los coeficientes resultantes. Redondeo a 2 decimales.
+#   - Para actualizar: volver a consultar la tabla y recalcular con la misma fórmula.
+#
+# Descartado: valor de mercado mediano por liga (mide poder económico, no nivel: ponía a MLS y
+# Liga MX por encima de Argentina, contra el criterio propio y contra Opta).
+# Los nombres deben coincidir con config/leagues.yaml.
 
-default: 1.0      # para una liga que no esté en la lista (el script lo avisa)
-source: "sin ajuste (todos en 1,0)"
+default: 0.70     # para una liga que no esté en la lista (el script lo avisa)
+source: "escala propia (Perú 0.65 - Premier 1.00) con posiciones de Opta Power Rankings, promedio de liga, consultado 2026-12-14"
 
 coefficients:
-  # CONMEBOL
-  Argentina Liga Profesional: 1.0
-  Brasileirão Série A: 1.0
-  Bolivia Division Profesional: 1.0
-  Chile Primera Division: 1.0
-  Colombia Primera A Apertura: 1.0
-  Colombia Primera A Clausura: 1.0
-  Ecuador LigaPro: 1.0
-  Paraguay Primera Division: 1.0
-  Peru Liga 1: 1.0
-  Uruguay Primera Division: 1.0
-  Venezuela Primera Division: 1.0
-  # Norteamérica
-  MLS: 1.0
-  Mexico LigaMX Apertura: 1.0
-  Mexico LigaMX Clausura: 1.0
-  # Europa, primer orden
-  Premier League: 1.0
-  La Liga: 1.0
-  Bundesliga: 1.0
-  Serie A: 1.0
-  Ligue 1: 1.0
-  # Europa, segundo orden
-  Liga Portugal: 1.0
-  Eredivisie: 1.0
-  Belgian Pro League: 1.0
-  Turkish Super Lig: 1.0
-  Greek Super League: 1.0
-  Danish Superliga: 1.0
-  Scottish Premiership: 1.0
-  Austrian Bundesliga: 1.0
-  Swiss Super League: 1.0
-  La Liga 2: 1.0
-  Championship: 1.0
-  2. Bundesliga: 1.0
-  Serie B: 1.0
-  Ligue 2: 1.0
+  Premier League: 1.00
+  La Liga: 0.91
+  Bundesliga: 0.91
+  Serie A: 0.90
+  Ligue 1: 0.88
+  Brasileirão Série A: 0.83
+  Belgian Pro League: 0.82
+  Argentina Liga Profesional: 0.81
+  Liga Portugal: 0.78
+  Eredivisie: 0.76
+  Mexico LigaMX Apertura: 0.75
+  Mexico LigaMX Clausura: 0.75
+  MLS: 0.75
+  La Liga 2: 0.74
+  Colombia Primera A Apertura: 0.74
+  Colombia Primera A Clausura: 0.74
+  Ecuador LigaPro: 0.74
+  Chile Primera Division: 0.71
+  Paraguay Primera Division: 0.70
+  Uruguay Primera Division: 0.68
+  Peru Liga 1: 0.65
+  # Excluidas de la búsqueda Di Lollo (valor solo por completitud)
+  Bolivia Division Profesional: 0.63
+  Venezuela Primera Division: 0.62
+  # Europa segundo orden sin datos cargados todavía (calcular con la misma fórmula si se cargan):
+  # Turkish Super Lig, Greek Super League, Danish Superliga, Scottish Premiership,
+  # Austrian Bundesliga, Swiss Super League, Championship, 2. Bundesliga, Serie B, Ligue 2
