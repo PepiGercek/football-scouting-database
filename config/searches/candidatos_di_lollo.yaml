@@ -63,6 +63,7 @@ manual_exclusions:
   - {sofascore_id: 790004,  name: Paulo Díaz,      reason: "ex River", date: 2026-12-15}
   - {sofascore_id: 1092313, name: Bruno Cabrera,   reason: "pocos minutos; visto en Newell's, no convenció", date: 2026-12-15}
   - {sofascore_id: 859697,  name: Nicolás Zalazar, reason: "descendió con Aldosivi", date: 2026-12-15}
+  - {sofascore_id: 795297,  name: Lucas Martínez Quarta, reason: "es de River", date: 2026-12-15}
 
 output:
   per90: true                   # agrega métricas por 90' (los porcentajes y el rating no se convierten)
