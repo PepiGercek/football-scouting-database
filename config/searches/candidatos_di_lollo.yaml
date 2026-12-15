@@ -44,6 +44,22 @@ minutes:
   window: season                 # season (last_365_days: fase 2)
   sum_across_competitions: true  # suma minutos de todas las competiciones de la búsqueda (ej. Racing + Cruzeiro)
 
+# --- Exclusiones de scouting (criterio del analista, no del dato) ---
+# Salen del ranking pero se conservan en exports/<name>_excluidos_scouting.csv para los gráficos,
+# con su motivo como nota. Son reversibles: borrar la línea y re-correr.
+
+# Pie hábil (opcional): Boca ya tiene centrales zurdos.
+preferred_foot:
+  exclude: [Left]                # "Both" (ambidiestro) sigue entrando
+  missing: keep_flagged          # sin dato de pie: keep_flagged | exclude
+  note: "Boca ya tiene centrales zurdos: Costa y Pellegrino"
+
+# Descartes puntuales (opcional): por ID de SofaScore, siempre con motivo y fecha.
+manual_exclusions:
+  - {sofascore_id: 790004,  name: Paulo Díaz,      reason: "ex River", date: 2026-12-15}
+  - {sofascore_id: 1092313, name: Bruno Cabrera,   reason: "pocos minutos; visto en Newell's, no convenció", date: 2026-12-15}
+  - {sofascore_id: 859697,  name: Nicolás Zalazar, reason: "descendió con Aldosivi", date: 2026-12-15}
+
 output:
-  per90: true                    # agrega métricas por 90' (los porcentajes y el rating no se convierten)
+  per90: true                   # agrega métricas por 90' (los porcentajes y el rating no se convierten)
   print_top: 25                  # filas a mostrar en pantalla (el CSV siempre tiene la lista completa)

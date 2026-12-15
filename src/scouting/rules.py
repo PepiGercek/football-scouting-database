@@ -14,6 +14,11 @@ import pandas as pd
 
 Issue = tuple[str, str]  # (código, mensaje)
 
+# Exclusiones "de scouting": criterio del analista, no del dato (pie hábil, descartes manuales).
+# Un jugador excluido SOLO por estos motivos sale del ranking pero se conserva para los gráficos.
+SCOUTING_CODES = frozenset({"pie_excluido", "exclusion_manual"})
+FOOT_ES = {"Left": "zurdo", "Right": "diestro", "Both": "ambidiestro"}
+
 
 def is_missing(value) -> bool:
     """None, NaN, pd.NA o NaT -> True. Ojo: 0 NO es faltante."""
@@ -129,6 +134,27 @@ def evaluate_player(r, search: dict) -> tuple[list[Issue], list[Issue]]:
         reasons.append(("sin_minutos", "sin minutos"))
     elif minutes <= min_cfg["min"]:
         reasons.append(("minutos", f"minutos {int(minutes)} <= {min_cfg['min']}"))
+
+    # Pie hábil (bloque opcional). Ej.: exclude [Left] -> sale el zurdo; "Both" (ambidiestro) sigue entrando
+    foot_cfg = search.get("preferred_foot")
+    if foot_cfg:
+        foot = get("preferred_foot")
+        if is_missing(foot):
+            missing(foot_cfg.get("missing", "keep_flagged"), "sin_pie", "sin pie hábil")
+        elif foot in set(foot_cfg.get("exclude") or []):
+            note = f" ({foot_cfg['note']})" if foot_cfg.get("note") else ""
+            reasons.append(("pie_excluido", f"pie {FOOT_ES.get(foot, foot)} excluido{note}"))
+
+    # Descartes manuales de scouting (por ID de SofaScore, siempre con motivo)
+    manual = {str(m["sofascore_id"]): m for m in search.get("manual_exclusions") or []}
+    sid = get("sofascore_id")
+    if manual and not is_missing(sid):
+        for one_id in str(sid).split("|"):   # un jugador puede tener más de un ID de SofaScore
+            if one_id in manual:
+                m = manual[one_id]
+                date_txt = f", {m['date']}" if m.get("date") else ""
+                reasons.append(("exclusion_manual", f"descarte manual: {m['reason']}{date_txt}"))
+                break
 
     # Flags informativos
     n_comp = get("n_competitions")

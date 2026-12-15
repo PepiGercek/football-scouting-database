@@ -23,6 +23,8 @@ SEARCH = {
                      "missing": "keep_flagged"},
     "minutes": {"min": 900},
     "exclude_leagues": ["Bolivia Division Profesional"],
+    "preferred_foot": {"exclude": ["Left"], "missing": "keep_flagged", "note": "ya hay zurdos"},
+    "manual_exclusions": [{"sofascore_id": 999, "name": "X", "reason": "ex rival", "date": "2026-12-15"}],
 }
 
 
@@ -45,6 +47,8 @@ def player(**overrides) -> dict:
         "current_team": "Club",
         "date_of_birth": "2001-01-01",
         "wikidata_dob": "2001-01-01",
+        "preferred_foot": "Right",
+        "sofascore_id": "100",
     }
     base.update(overrides)
     return base
@@ -236,6 +240,47 @@ def test_varias_competiciones():  # caso Gabriel Rojas
 def test_motivos_se_acumulan():  # caso Thiago Silva: BRA y pocos minutos
     reasons, _ = codes(player(all_nationalities="BRA,FRA", minutes_total=830))
     assert {"nacionalidad_excluida", "minutos"} <= reasons
+
+
+# ---------- Pie hábil y descartes manuales (exclusiones de scouting) ----------
+def test_zurdo_excluido_con_nota():
+    reasons, flags = evaluate_player(player(preferred_foot="Left"), SEARCH)
+    assert [c for c, _ in reasons] == ["pie_excluido"]
+    assert "zurdo" in reasons[0][1] and "ya hay zurdos" in reasons[0][1]
+
+
+def test_ambidiestro_entra():
+    assert codes(player(preferred_foot="Both")) == (set(), set())
+
+
+def test_sin_pie_entra_con_flag_no_se_asume():
+    reasons, flags = codes(player(preferred_foot=None))
+    assert "pie_excluido" not in reasons and "sin_pie" in flags
+
+
+def test_sin_bloque_de_pie_no_se_filtra():
+    cfg = {k: v for k, v in SEARCH.items() if k != "preferred_foot"}
+    reasons, _ = evaluate_player(player(preferred_foot="Left"), cfg)
+    assert reasons == []
+
+
+def test_descarte_manual_por_id_con_motivo():
+    reasons, _ = evaluate_player(player(sofascore_id="999"), SEARCH)
+    assert reasons == [("exclusion_manual", "descarte manual: ex rival, 2026-12-15")]
+
+
+def test_descarte_manual_con_varios_ids():
+    reasons, _ = codes(player(sofascore_id="555|999"))
+    assert reasons == {"exclusion_manual"}
+
+
+def test_descarte_manual_no_afecta_a_otros():
+    assert codes(player(sofascore_id="998")) == (set(), set())
+
+
+def test_exclusion_de_scouting_se_acumula_con_las_duras():
+    reasons, _ = codes(player(preferred_foot="Left", minutes_total=500))
+    assert {"pie_excluido", "minutos"} <= reasons
 
 
 # ---------- Parsers ----------
