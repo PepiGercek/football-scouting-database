@@ -135,6 +135,11 @@ def evaluate_player(r, search: dict) -> tuple[list[Issue], list[Issue]]:
     elif minutes <= min_cfg["min"]:
         reasons.append(("minutos", f"minutos {int(minutes)} <= {min_cfg['min']}"))
 
+    # Club actual excluido (opcional): ej. jugadores que ya están en el club que busca (no son reemplazo)
+    cur_team = get("current_team")
+    if not is_missing(cur_team) and cur_team in set(search.get("exclude_current_teams") or []):
+        reasons.append(("club_actual_excluido", f"ya juega en {cur_team}"))
+
     # Pie hábil (bloque opcional). Ej.: exclude [Left] -> sale el zurdo; "Both" (ambidiestro) sigue entrando
     foot_cfg = search.get("preferred_foot")
     if foot_cfg:

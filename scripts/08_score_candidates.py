@@ -9,7 +9,8 @@ exports/<búsqueda>.csv. El grupo de comparación (pool) se lee de la base maest
 Salidas:
     exports/<búsqueda>_score.csv      todos los candidatos (+ referencia) ordenados por score
     exports/<búsqueda>_top<N>.csv     referencia + los N primeros (propuesta para revisión manual)
-    exports/<búsqueda>_graficos.csv   referencia + candidatos + excluidos de scouting (pie, descarte manual),
+    exports/<búsqueda>_graficos.csv   referencia + candidatos + excluidos de scouting (pie, descarte manual)
+                                      + compañeros de equipo de la referencia (bloque `teammates` del rol),
                                       con columnas `estado` y `nota` (asterisco listo para usar en un gráfico)
     reports/score_<rol>.json          configuración usada, pool, controles y avisos
 
@@ -74,6 +75,45 @@ def load_pool(leagues: list[str], seasons: list[str], pool_cfg: dict) -> pd.Data
     return main[is_pos & (main["minutesPlayed"] > pool_cfg["min_minutes"])].reset_index(drop=True)
 
 
+def load_teammates(leagues: list[str], seasons: list[str], tm_cfg: dict, positions: list[str],
+                   exclude_ids: set[str]) -> pd.DataFrame:
+    """Centrales del equipo de la referencia (ej. Boca), con su fila de ese equipo (la de más minutos).
+    Se usan para comparar a la referencia con sus compañeros; no son candidatos."""
+    con = sqlite3.connect(DB_PATH)
+    ml, ms = ",".join("?" for _ in leagues), ",".join("?" for _ in seasons)
+    stats = pd.read_sql(f"""
+        SELECT s.*, c.name AS league, cs.season_label, t.name AS stats_team
+        FROM v_sofascore_stats_latest s
+        JOIN competition_seasons cs ON cs.competition_season_id = s.competition_season_id
+        JOIN competitions c ON c.competition_id = cs.competition_id
+        JOIN teams t ON t.team_id = s.team_id
+        WHERE c.name IN ({ml}) AND cs.season_label IN ({ms}) AND t.name = ?
+    """, con, params=leagues + seasons + [tm_cfg["team"]])
+    prof = pd.read_sql("""
+        SELECT lp.player_id, lp.name AS profile_name, lp.positions_detailed, lp.preferred_foot, lp.height_cm,
+               lp.market_value, lp.market_value_currency, lp.contract_until, lp.date_of_birth,
+               ct.name AS current_team
+        FROM v_player_latest_profile lp LEFT JOIN teams ct ON ct.team_id = lp.current_team_id
+        WHERE lp.source = 'sofascore'""", con)
+    ids = pd.read_sql("SELECT player_id, GROUP_CONCAT(source_player_id, '|') AS sofascore_id "
+                      "FROM player_source_ids WHERE source = 'sofascore' GROUP BY 1", con)
+    con.close()
+    stats["_m"] = stats["minutesPlayed"].fillna(-1)
+    tm = stats.sort_values("_m", ascending=False).drop_duplicates("player_id").drop(columns="_m")
+    tm = tm.merge(prof, on="player_id", how="left").merge(ids, on="player_id", how="left")
+    wanted = set(positions)
+    is_pos = tm["positions_detailed"].map(lambda t: bool(wanted & set(parse_positions(t))))
+    tm = tm[is_pos & (tm["minutesPlayed"] >= tm_cfg.get("min_minutes", 0))
+            & ~tm["sofascore_id"].astype(str).isin(exclude_ids)].copy()
+    tm["name"] = tm["profile_name"].fillna(tm["player_name_reported"])
+    dob = pd.to_datetime(tm["date_of_birth"], errors="coerce")
+    tm["age"] = ((pd.Timestamp.today().normalize() - dob).dt.days / 365.25 * 10) // 1 / 10
+    tm["minutes_total"] = tm["minutesPlayed"]
+    tm["is_reference"] = False
+    tm["estado"] = "companero"
+    return tm.reset_index(drop=True)
+
+
 def chart_note(r, search: dict, note_min_minutes: float) -> str | None:
     """Nota corta para usar como asterisco en gráficos: por qué un jugador está fuera del ranking
     o por qué su score hay que leerlo con cuidado."""
@@ -125,6 +165,13 @@ def main() -> int:
         cand = pd.concat([cand, excl], ignore_index=True)
     else:
         warnings.append(f"No existe {scout_csv.name}: re-correr la búsqueda (06) para incluir excluidos de scouting")
+    tm_cfg = role.get("teammates")
+    if tm_cfg:
+        ref_ids = set(cand.loc[cand["is_reference"].astype(bool), "sofascore_id"].astype(str))
+        mates = load_teammates(leagues, seasons, tm_cfg, role["pool"]["positions_any_of"], ref_ids)
+        if mates.empty:
+            warnings.append(f"Sin compañeros de {tm_cfg['team']} con >= {tm_cfg.get('min_minutes', 0)} min")
+        cand = pd.concat([cand, mates], ignore_index=True)
     pool = load_pool(leagues, seasons, role["pool"])
     if len(pool) < role["pool"].get("small_pool_warning", 0):
         warnings.append(f"Pool chico: {len(pool)} jugadores")
@@ -167,8 +214,8 @@ def main() -> int:
     #    Los excluidos de scouting no tienen puesto: se informa el que tendrían (rank_equivalente).
     note_min = float(role["output"].get("note_min_minutes", 1500))
     cand["nota"] = cand.apply(lambda r: chart_note(r, search, note_min), axis=1)
-    is_excl = cand["estado"] == "excluido_scouting"
-    excluded = cand[is_excl].copy()
+    is_excl = cand["estado"].isin(["excluido_scouting", "companero"])
+    excluded = cand[is_excl].copy()   # sin puesto: excluidos de scouting + compañeros de la referencia
     cand = cand[~is_excl].copy()
     is_ref = cand["is_reference"].astype(bool)
     others = cand[~is_ref].sort_values(["score_adjusted", "minutes_total"], ascending=[False, False],
@@ -237,7 +284,8 @@ def main() -> int:
         "pool_by_league": pool["league"].value_counts().to_dict(),
         "candidates": n_cand,
         "candidates_without_score": int(ranked["score_raw"].isna().sum()),
-        "excluded_scouting": int(len(excluded)),
+        "excluded_scouting": int((excluded["estado"] == "excluido_scouting").sum()),
+        "teammates": excluded.loc[excluded["estado"] == "companero", "name"].tolist(),
         "controls": controls,
         "warnings": warnings,
     }
@@ -262,14 +310,23 @@ def main() -> int:
     with pd.option_context("display.width", 250, "display.max_colwidth", 40):
         print(f"\nTop {k} (+ referencia):")
         print(ranked[show].head(k + 1).to_string(index=False))
-    if len(excluded):
+    scout_out = excluded[excluded["estado"] == "excluido_scouting"]
+    if len(scout_out):
         with pd.option_context("display.width", 250, "display.max_colwidth", 70):
-            print(f"\nExcluidos de scouting ({len(excluded)}; fuera del ranking, en el CSV de gráficos). "
+            print(f"\nExcluidos de scouting ({len(scout_out)}; fuera del ranking, en el CSV de gráficos). "
                   f"Los que estarían en el top {k}:")
-            top_ex = excluded[excluded["rank_equivalente"].notna() & (excluded["rank_equivalente"] <= k)]
+            top_ex = scout_out[scout_out["rank_equivalente"].notna() & (scout_out["rank_equivalente"] <= k)]
             print(top_ex.sort_values("rank_equivalente")[["rank_equivalente", "name", "current_team", "league",
                                                           "score_adjusted", "nota"]].to_string(index=False)
                   if len(top_ex) else "  (ninguno)")
+    mates_out = excluded[excluded["estado"] == "companero"]
+    if len(mates_out):
+        with pd.option_context("display.width", 250, "display.max_colwidth", 70):
+            print(f"\nCompañeros de {tm_cfg['team']} (centrales con >= {tm_cfg.get('min_minutes', 0)} min; "
+                  f"comparación con la referencia, no son candidatos):")
+            print(mates_out.sort_values("minutesPlayed", ascending=False)[
+                ["name", "preferred_foot", "minutesPlayed", "score_adjusted", "rank_equivalente", "nota"]
+            ].to_string(index=False))
     print("\nControles:")
     for c in controls:
         if "status" in c:
@@ -281,7 +338,8 @@ def main() -> int:
             print(f"  {c['name']}: puesto {c['rank']} de {n_cand} | score {c['score_adjusted']}{extra}")
     print(f"\nCSV: {out_csv.relative_to(PROJECT_ROOT)}")
     print(f"Top {top_n}: {top_csv.relative_to(PROJECT_ROOT)}")
-    print(f"Para gráficos (candidatos + {len(excluded)} excluidos de scouting, con nota): "
+    print(f"Para gráficos (candidatos + {int((excluded['estado'] == 'excluido_scouting').sum())} excluidos de "
+          f"scouting + {int((excluded['estado'] == 'companero').sum())} compañeros, con nota): "
           f"{charts_csv.relative_to(PROJECT_ROOT)}")
     print(f"Reporte: reports/score_{role['name']}.json")
     return 0

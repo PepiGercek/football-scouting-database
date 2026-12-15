@@ -18,6 +18,10 @@ league_groups: [conmebol_primera, norteamerica, europa_tier1, europa_tier2]
 # Los minutos jugados en estas ligas siguen sumando para jugadores cuya liga principal es otra.
 exclude_leagues: [Bolivia Division Profesional, Venezuela Primera Division]
 
+# Clubes actuales excluidos (opcional): los que ya están en Boca no son reemplazo (exclusión dura).
+# Para comparar a Di Lollo con sus compañeros, ver el bloque `teammates` del rol.
+exclude_current_teams: [Boca Juniors]
+
 position:
   group_prefilter: Defenders     # grupo de posición de la tabla de SofaScore (Goalkeepers/Defenders/Midfielders/Forwards)
   any_of: [DC]                   # entra si tiene alguna de estas posiciones detalladas (ej. "DC|DL" entra)

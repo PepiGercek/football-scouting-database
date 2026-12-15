@@ -25,6 +25,7 @@ SEARCH = {
     "exclude_leagues": ["Bolivia Division Profesional"],
     "preferred_foot": {"exclude": ["Left"], "missing": "keep_flagged", "note": "ya hay zurdos"},
     "manual_exclusions": [{"sofascore_id": 999, "name": "X", "reason": "ex rival", "date": "2026-12-15"}],
+    "exclude_current_teams": ["Boca Juniors"],
 }
 
 
@@ -281,6 +282,22 @@ def test_descarte_manual_no_afecta_a_otros():
 def test_exclusion_de_scouting_se_acumula_con_las_duras():
     reasons, _ = codes(player(preferred_foot="Left", minutes_total=500))
     assert {"pie_excluido", "minutos"} <= reasons
+
+
+# ---------- Club actual excluido ----------
+def test_jugador_del_club_que_busca_queda_afuera():  # caso Costa / Pellegrino
+    reasons, _ = codes(player(current_team="Boca Juniors", current_team_id=1))
+    assert reasons == {"club_actual_excluido"}
+
+
+def test_exclusion_de_club_es_dura_no_de_scouting():
+    from scouting.rules import SCOUTING_CODES
+    assert "club_actual_excluido" not in SCOUTING_CODES
+
+
+def test_jugo_en_el_club_pero_ya_no_esta_entra():  # caso Weigandt: estadísticas de Boca, hoy en LDU
+    reasons, _ = codes(player(current_team="LDU", current_team_id=1))
+    assert "club_actual_excluido" not in reasons
 
 
 # ---------- Parsers ----------

@@ -41,8 +41,14 @@ score:
                               # all = todos juntos. Con league se agregan columnas global_* para comparar.
   min_weight_coverage: 0.8    # fracción mínima del peso total con dato para calcular el score
 
+# Compañeros de la referencia (opcional): centrales del mismo equipo, para comparar a Di Lollo con ellos.
+# No son candidatos: van al CSV de gráficos con estado "companero", calculados contra su liga igual que el resto.
+teammates:
+  team: Boca Juniors          # nombre del equipo tal como figura en las estadísticas de SofaScore
+  min_minutes: 300            # incluye a quienes jugaron poco (la nota lo aclara)
+
 output:
-  top_n: 15                   # exports/<search>_top15.csv
+  top_n: 15                  # exports/<search>_top15.csv
   print_top: 25
 
 # Jugadores de control: se informa su puesto en cada corrida (no cambian el cálculo).
