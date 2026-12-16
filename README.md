@@ -1,14 +1,127 @@
 # Football Scouting Database | pepinalytics
 
 Infraestructura local de datos futbolísticos para scouting: recolectar, almacenar, actualizar y cruzar
-datos de mercado y rendimiento de jugadores, y exportar CSV filtrados listos para analizar
-(Python, ChatGPT, Claude, Codex).
+datos de mercado y rendimiento de jugadores, y exportar CSV filtrados listos para analizar.
+La prioridad son los datos, no una app visual: los gráficos se hacen aparte, a partir de los CSV.
 
-## Estado
+## Primer caso: reemplazo de Lautaro Di Lollo (Boca Juniors)
 
-Fase inicial: prueba de fuentes de datos. Ver [SOURCES_LOG.md](SOURCES_LOG.md).
+La pregunta: si Boca vende a Di Lollo, ¿qué centrales sudamericanos podría traer?
 
-Piloto: Liga Profesional Argentina + Brasileirão.
+- **Universo:** centrales (DC) de nacionalidad CONMEBOL, sin brasileños (tampoco dobles nacionalidades),
+  de 35 años o menos, valor estimado entre 0,5 y 12 M€ (10% de tolerancia) y más de 900 minutos.
+- **Ligas:** primeras de CONMEBOL (menos Bolivia y Venezuela), MLS, Liga MX, las cinco grandes de Europa,
+  Liga Portugal, Eredivisie, Bélgica y segunda de España. Temporadas 2026 (América) y 25/26 + 26/27 (Europa).
+- **Score de rol "central para Boca":** 14 métricas ponderadas (juego aéreo, despejes, intercepciones,
+  duelos, pelota larga, pase, errores, goles). Cada central se compara contra los centrales **de su propia
+  liga** (z-scores, más de 900 min) y después se ajusta por un coeficiente de liga (Premier 1,00 … Perú 0,65),
+  derivado del rating promedio de cada liga en el Opta Power Rankings.
+- **Exclusiones de scouting** (criterio del analista, no del dato): zurdos (Boca ya tiene a Costa y
+  Pellegrino), descartes manuales con motivo (ex River, etc.) y jugadores que ya están en Boca. Los excluidos
+  no entran al ranking pero quedan en el CSV de gráficos con su puesto equivalente y una nota (asterisco).
+- **Seguimiento:** jugadores que la búsqueda descarta por un dato (ej. pocos minutos por lesión) pero que se
+  quieren mostrar igual.
+- **Comparación interna:** Di Lollo contra sus compañeros de zaga en Boca.
+
+Resultado: 151 candidatos ordenados por score, un top 15 sugerido por los datos y un CSV para gráficos.
+La selección final, los radares y las conclusiones se arman en un proyecto aparte.
+
+## Cómo funciona (pipeline)
+
+```powershell
+# 1) Estadísticas por liga y temporada (SofaScore), respuestas originales en data/raw/
+python scripts/07_sofascore_collect.py --group conmebol_primera
+# 2) Fichas de jugador (posición detallada, pie, altura, valor, contrato), incremental
+python scripts/02_sofascore_player_profiles.py --all --position-group Defenders --min-minutes 300 --max-requests 300 --max-age-days 30
+# 3) Segunda fuente: Wikidata (nacionalidades múltiples, fecha de nacimiento)
+python scripts/04_test_wikidata.py --from-stats --position-group Defenders --min-minutes 300
+# 4) Base maestra SQLite, reconstruida desde data/raw/
+python scripts/05_build_database.py
+# 5) Búsqueda (filtros del YAML) y 6) score de rol
+python scripts/06_run_search.py config/searches/candidatos_di_lollo.yaml
+python scripts/08_score_candidates.py config/roles/central_para_boca.yaml
+```
+
+Toda la lógica de un caso vive en dos YAML: la **búsqueda** (`config/searches/`: quién entra) y el **rol**
+(`config/roles/`: cómo se ordena). Para otro caso se copian, se cambia la referencia y se vuelve a correr.
+
+| Script | Qué hace |
+|---|---|
+| `01_test_sofascore.py` | Primera prueba de SofaScore vía LanusStats (reemplazado por el 07) |
+| `02_sofascore_player_profiles.py` | Fichas de jugador de SofaScore, incrementales, con tope de consultas por corrida |
+| `03_build_pilot_csv.py` | Cruce del piloto (estadísticas + fichas); histórico |
+| `04_test_wikidata.py` | Cruce con Wikidata por ID de SofaScore: ciudadanías múltiples y fecha de nacimiento |
+| `05_build_database.py` | Reconstruye `data/db/scouting.sqlite` con el esquema de `src/scouting/db/schema.sql` |
+| `06_run_search.py` | Aplica una búsqueda y exporta candidatos, descartados con todos sus motivos, excluidos de scouting y seguimiento |
+| `07_sofascore_collect.py` | Recolector de estadísticas: pide las temporadas a la fuente, guarda las respuestas originales |
+| `08_score_candidates.py` | Score de rol por liga + coeficientes, top N, CSV para gráficos y reporte |
+
+## Estructura
+
+```
+config/          ligas, torneos, coeficientes, búsquedas y roles (nada fijo en el código)
+data/raw/        datos originales por fuente, con fecha de extracción
+data/db/         base maestra SQLite
+exports/         CSV finales para análisis
+reports/         cobertura, descartados, reportes de búsqueda y score
+scripts/         pasos del pipeline
+src/scouting/    reglas de búsqueda, score y esquema de la base
+tests/           pytest
+SOURCES_LOG.md   registro de cada fuente probada: qué funcionó, qué no y por qué
+```
+
+`data/`, `exports/` y `reports/` no se suben a Git: se regeneran con los scripts.
+
+## Principios de datos
+
+- Los datos originales de cada fuente se guardan por separado, con fuente, competición, temporada y fecha de extracción.
+- Cada jugador conserva sus IDs originales de cada fuente.
+- Faltante ≠ cero: un dato que falta excluye al jugador o lo deja con un flag de revisión, según la configuración.
+  En el score, una métrica faltante no cuenta y se informa qué cobertura tuvo cada jugador.
+- No se mezclan métricas de proveedores distintos sin verificar que sus definiciones sean compatibles.
+- Cada exclusión queda registrada con su motivo.
+
+## Complicaciones (y cómo se resolvieron)
+
+**Acceso a los datos**
+- **No hay una fuente con todo.** SofaScore (API pública no oficial) dio estadísticas y fichas. Transfermarkt
+  se descartó como fuente (su licencia RSL prohíbe todo uso de su contenido por IA, y este proyecto pasa los
+  CSV a asistentes de IA), Pctile solo se consulta a mano (sus términos prohíben
+  copiar datos) y FotMob quedó como validación.
+- **Bloqueo por volumen.** SofaScore bloqueó la IP después de unas 1.660 consultas en un día. Se levantó al día
+  siguiente. Desde ahí: tope de 300 consultas por día, descargas incrementales (solo fichas viejas o faltantes)
+  y nada de cambiar de red para esquivar el bloqueo. Bajar las 3.276 fichas llevó varios días.
+- **Catálogo desactualizado.** La librería LanusStats tenía temporadas viejas; se escribió un recolector propio
+  que le pide las temporadas a la fuente.
+- **Wikidata** cubre el 76% de las fechas de nacimiento y a veces responde 502 con consultas grandes.
+
+**Calidad y alcance de los datos**
+- La liga uruguaya no trae intercepciones, entradas ni duelos en el suelo: el score de esos jugadores se
+  calcula con las métricas disponibles y se informa la cobertura.
+- SofaScore no tiene "pases progresivos"; se usan pases precisos al último tercio y pelotas largas.
+- Solo ligas locales: no hay copas (Libertadores, Sudamericana). Un central puede rendir distinto ahí.
+- Los minutos son por temporada; Europa y Sudamérica tienen calendarios distintos (se suman dos temporadas
+  europeas como aproximación a los últimos 12 meses).
+
+**Método**
+- **Comparar ligas distintas.** Comparar a todos juntos premiaba el estilo de una liga (16 argentinos en el
+  top 25). Se pasó a comparar cada central contra los de su liga y ajustar después por nivel de liga.
+- **Nivel de liga.** Se probó usar el valor de mercado promedio, pero ponía a la MLS y la Liga MX por encima
+  de Argentina. Se terminó usando el rating promedio de Opta Power Rankings, reescalado. Solo se guardan los
+  coeficientes derivados, no la tabla de Opta.
+- **El "reemplazo ideal" no siempre sale primero.** Gustavo Gómez, que muchos nombran como el reemplazo ideal,
+  no encabeza el score: el perfil mide al central que Boca necesita según estas métricas, no al mejor nombre.
+  Quedó como control.
+- **Criterios que aparecen durante el análisis** (zurdos, ex River, lesionados): se resolvieron con exclusiones
+  de scouting y una lista de seguimiento en el YAML, siempre visibles y con motivo, en vez de borrar jugadores.
+
+**Lo que haría más fácil el próximo caso**
+- Definir al principio las decisiones de criterio: pie, clubes o rivales excluidos, valor, edad, ligas, minutos
+  y a quién mirar igual.
+- Reusar la base: las ligas, los coeficientes y las fichas de defensores ya están cargados; otra posición
+  necesita su propio rol y sus fichas.
+- Una fuente paga (Wyscout, StatsBomb, Opta) resolvería copas, métricas como pases progresivos y el límite de
+  consultas, pero no las decisiones de criterio. Hay que revisar sus condiciones de uso antes de publicar datos.
 
 ## Puesta en marcha (Windows / PowerShell)
 
@@ -18,47 +131,16 @@ py -V:Astral/CPython3.12.14 -m venv .venv
 python -m pip install -r requirements.txt
 ```
 
-## Estructura
-
-```
-config/          filtros y clasificación de ligas (configurables, nada fijo en el código)
-data/raw/        datos originales por fuente (sofascore/, transfermarkt/, fotmob/...) + metadatos
-data/processed/  tablas limpias (Parquet)
-data/db/         base maestra SQLite
-exports/         CSV finales para análisis
-reports/         cobertura, descartados, duplicados, faltantes
-notebooks/       exploración
-scripts/         scripts de prueba y recolección
-src/scouting/    código del proyecto
-tests/           pytest
-```
-
-`data/`, `exports/` y `reports/` no se suben a Git: se regeneran con los scripts.
-
-## Principios de datos
-
-- Los datos originales de cada fuente se guardan por separado, con fuente, competición, temporada y fecha de extracción.
-- Cada jugador conserva sus IDs originales de cada fuente.
-- Faltante ≠ cero.
-- Minutos: se distingue año calendario, temporada y últimos 365 días.
-- No se mezclan métricas de proveedores distintos sin verificar que sus definiciones sean compatibles.
-
 ## Tests
 
 ```powershell
-python -m pytest -v
+python -m pytest -q
 ```
 
-Reglas de búsqueda (`src/scouting/rules.py`) y vistas del esquema SQLite, con datos mínimos escritos a mano (no requieren la base ni internet).
+Reglas de búsqueda, score y vistas de la base, con datos mínimos escritos a mano (no requieren la base ni internet).
 
-## Scripts
+## Fuentes
 
-| Script | Qué hace |
-|---|---|
-| `scripts/01_test_sofascore.py` | Descarga estadísticas de jugadores de una liga desde SofaScore (vía LanusStats), por grupo de posición, y las guarda en `data/raw/sofascore/` |
-| `scripts/02_sofascore_player_profiles.py` | Descarga (incremental) las fichas de jugador de SofaScore: posición detallada, país, nacimiento, altura, pie, contrato, valor estimado |
-| `scripts/03_build_pilot_csv.py` | Cruza estadísticas y fichas por ID de SofaScore, separa club de las estadísticas y club actual, exporta CSV + reporte del cruce |
-| `scripts/04_test_wikidata.py` | Prueba Wikidata: cruce por ID de SofaScore, validación por fecha de nacimiento, ciudadanías múltiples |
-| `scripts/05_build_database.py` | Reconstruye `data/db/scouting.sqlite` desde `data/raw/` con el esquema de `src/scouting/db/schema.sql` |
-| `scripts/06_run_search.py` | Ejecuta una búsqueda de `config/searches/*.yaml` (ligas de `config/leagues.yaml`) y exporta candidatos + descartados con motivos |
-| `scripts/07_sofascore_collect.py` | Recolector propio de SofaScore: temporadas pedidas a SofaScore (no a la lista fija de LanusStats), por liga o grupo, guarda las respuestas originales. Reemplaza al 01 |
+SofaScore (estadísticas y fichas), Wikidata (nacionalidades y fechas de nacimiento), Opta Power Rankings
+(referencia para los coeficientes de liga). Detalle de cada prueba en [SOURCES_LOG.md](SOURCES_LOG.md).
+Los datos no se publican en este repositorio.
