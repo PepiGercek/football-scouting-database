@@ -306,3 +306,25 @@ def test_parsers():
     assert parse_positions(None) == []
     assert parse_nationalities("ARG,SYR") == {"ARG", "SYR"}
     assert parse_nationalities(float("nan")) == set()
+
+
+# ---------- Búsqueda por ID en listas manuales (descartes, seguimiento) ----------
+def test_find_by_sofascore_id_encuentra_con_varios_ids():
+    from scouting.rules import find_by_sofascore_id
+    entries = [{"sofascore_id": 913401, "name": "Nehuén Pérez", "reason": "sonó en Boca"}]
+    assert find_by_sofascore_id("555|913401", entries)["name"] == "Nehuén Pérez"
+
+
+def test_find_by_sofascore_id_sin_dato_o_sin_lista():
+    from scouting.rules import find_by_sofascore_id
+    entries = [{"sofascore_id": 1, "name": "X", "reason": "r"}]
+    assert find_by_sofascore_id(None, entries) is None
+    assert find_by_sofascore_id("1", None) is None
+    assert find_by_sofascore_id("2", entries) is None
+
+
+def test_seguimiento_no_cambia_ningun_filtro():  # la lista de seguimiento no hace entrar a nadie
+    cfg = dict(SEARCH, manual_watchlist=[{"sofascore_id": 100, "name": "X", "reason": "lesión"}])
+    assert codes(player(minutes_total=545)) == ({"minutos"}, set())
+    reasons, _ = evaluate_player(player(minutes_total=545), cfg)
+    assert [c for c, _ in reasons] == ["minutos"]

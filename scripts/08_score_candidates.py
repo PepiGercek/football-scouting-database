@@ -10,7 +10,9 @@ Salidas:
     exports/<búsqueda>_score.csv      todos los candidatos (+ referencia) ordenados por score
     exports/<búsqueda>_top<N>.csv     referencia + los N primeros (propuesta para revisión manual)
     exports/<búsqueda>_graficos.csv   referencia + candidatos + excluidos de scouting (pie, descarte manual)
-                                      + compañeros de equipo de la referencia (bloque `teammates` del rol),
+                                      + compañeros de equipo de la referencia (bloque `teammates` del rol)
+                                      + seguimiento (`manual_watchlist` de la búsqueda: descartados que se
+                                      quieren mostrar igual, ej. por lesión),
                                       con columnas `estado` y `nota` (asterisco listo para usar en un gráfico)
     reports/score_<rol>.json          configuración usada, pool, controles y avisos
 
@@ -33,7 +35,7 @@ warnings.simplefilter("ignore", pd.errors.PerformanceWarning)
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
-from scouting.rules import FOOT_ES, parse_positions  # noqa: E402
+from scouting.rules import FOOT_ES, find_by_sofascore_id, parse_positions  # noqa: E402
 from scouting.scoring import apply_league_coefficients, compute_scores, metric_key  # noqa: E402
 
 DB_PATH = PROJECT_ROOT / "data" / "db" / "scouting.sqlite"
@@ -123,11 +125,15 @@ def chart_note(r, search: dict, note_min_minutes: float) -> str | None:
         if r.get("preferred_foot") in set(foot_cfg.get("exclude") or []):
             extra = f" ({foot_cfg['note']})" if foot_cfg.get("note") else ""
             notes.append(f"{FOOT_ES.get(r['preferred_foot'], r['preferred_foot'])}{extra}")
-        manual = {str(m["sofascore_id"]): m for m in search.get("manual_exclusions") or []}
-        for one_id in str(r.get("sofascore_id")).split("|"):
-            if one_id in manual:
-                notes.append(manual[one_id]["reason"])
-                break
+        manual = find_by_sofascore_id(r.get("sofascore_id"), search.get("manual_exclusions"))
+        if manual:
+            notes.append(manual["reason"])
+    if r["estado"] == "seguimiento":
+        w = find_by_sofascore_id(r.get("sofascore_id"), search.get("manual_watchlist"))
+        if w:
+            notes.append(f"seguimiento: {w['reason']}")
+        if isinstance(r.get("exclusion_reasons"), str):
+            notes.append(f"fuera de la búsqueda ({r['exclusion_reasons']})")
     m = r.get("minutesPlayed")
     if pd.notna(m) and m < note_min_minutes:
         notes.append(f"{m:.0f} min en su liga principal")
@@ -165,6 +171,14 @@ def main() -> int:
         cand = pd.concat([cand, excl], ignore_index=True)
     else:
         warnings.append(f"No existe {scout_csv.name}: re-correr la búsqueda (06) para incluir excluidos de scouting")
+    watch_csv = EXPORTS_DIR / f"{search['name']}_seguimiento.csv"
+    if search.get("manual_watchlist"):
+        if watch_csv.exists():
+            watch = pd.read_csv(watch_csv, dtype={"sofascore_id": str})
+            watch["estado"] = "seguimiento"
+            cand = pd.concat([cand, watch], ignore_index=True)
+        else:
+            warnings.append(f"No existe {watch_csv.name}: re-correr la búsqueda (06) para incluir el seguimiento")
     tm_cfg = role.get("teammates")
     if tm_cfg:
         ref_ids = set(cand.loc[cand["is_reference"].astype(bool), "sofascore_id"].astype(str))
@@ -214,8 +228,8 @@ def main() -> int:
     #    Los excluidos de scouting no tienen puesto: se informa el que tendrían (rank_equivalente).
     note_min = float(role["output"].get("note_min_minutes", 1500))
     cand["nota"] = cand.apply(lambda r: chart_note(r, search, note_min), axis=1)
-    is_excl = cand["estado"].isin(["excluido_scouting", "companero"])
-    excluded = cand[is_excl].copy()   # sin puesto: excluidos de scouting + compañeros de la referencia
+    is_excl = cand["estado"].isin(["excluido_scouting", "companero", "seguimiento"])
+    excluded = cand[is_excl].copy()   # sin puesto: excluidos de scouting, compañeros y seguimiento
     cand = cand[~is_excl].copy()
     is_ref = cand["is_reference"].astype(bool)
     others = cand[~is_ref].sort_values(["score_adjusted", "minutes_total"], ascending=[False, False],
@@ -286,6 +300,7 @@ def main() -> int:
         "candidates_without_score": int(ranked["score_raw"].isna().sum()),
         "excluded_scouting": int((excluded["estado"] == "excluido_scouting").sum()),
         "teammates": excluded.loc[excluded["estado"] == "companero", "name"].tolist(),
+        "watchlist": excluded.loc[excluded["estado"] == "seguimiento", "name"].tolist(),
         "controls": controls,
         "warnings": warnings,
     }
@@ -327,6 +342,12 @@ def main() -> int:
             print(mates_out.sort_values("minutesPlayed", ascending=False)[
                 ["name", "preferred_foot", "minutesPlayed", "score_adjusted", "rank_equivalente", "nota"]
             ].to_string(index=False))
+    watch_out = excluded[excluded["estado"] == "seguimiento"]
+    if len(watch_out):
+        with pd.option_context("display.width", 250, "display.max_colwidth", 90):
+            print("\nSeguimiento (fuera de la búsqueda, se muestran igual; score poco estable si hay pocos minutos):")
+            print(watch_out[["name", "current_team", "league", "market_value", "minutes_total", "minutesPlayed",
+                             "score_adjusted", "rank_equivalente", "nota"]].to_string(index=False))
     print("\nControles:")
     for c in controls:
         if "status" in c:
@@ -339,7 +360,8 @@ def main() -> int:
     print(f"\nCSV: {out_csv.relative_to(PROJECT_ROOT)}")
     print(f"Top {top_n}: {top_csv.relative_to(PROJECT_ROOT)}")
     print(f"Para gráficos (candidatos + {int((excluded['estado'] == 'excluido_scouting').sum())} excluidos de "
-          f"scouting + {int((excluded['estado'] == 'companero').sum())} compañeros, con nota): "
+          f"scouting + {int((excluded['estado'] == 'companero').sum())} compañeros + "
+          f"{len(watch_out)} en seguimiento, con nota): "
           f"{charts_csv.relative_to(PROJECT_ROOT)}")
     print(f"Reporte: reports/score_{role['name']}.json")
     return 0

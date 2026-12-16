@@ -9,6 +9,8 @@ Salidas:
     reports/search_<name>.json          configuración usada, cobertura de ligas y conteos
     exports/<name>_excluidos_scouting.csv  excluidos SOLO por criterio de scouting (pie, descarte manual):
                                         fuera del ranking, pero con todas sus métricas para los gráficos
+    exports/<name>_seguimiento.csv      jugadores de `manual_watchlist` que la búsqueda descartó (ej. por
+                                        minutos): fuera del ranking, con métricas y motivo para los gráficos
 
 Reglas:
     - Un dato faltante nunca se trata como 0: según la configuración, el jugador se excluye
@@ -30,7 +32,8 @@ import yaml
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
-from scouting.rules import SCOUTING_CODES, completed_years, evaluate_player, parse_positions  # noqa: E402
+from scouting.rules import (SCOUTING_CODES, completed_years, evaluate_player, find_by_sofascore_id,
+                            parse_positions)  # noqa: E402
 
 DB_PATH = PROJECT_ROOT / "data" / "db" / "scouting.sqlite"
 LEAGUES_PATH = PROJECT_ROOT / "config" / "leagues.yaml"
@@ -189,12 +192,21 @@ def main() -> int:
     unknown_manual = [m for m in search.get("manual_exclusions") or [] if str(m["sofascore_id"]) not in all_ids]
     for m in unknown_manual:
         print(f"AVISO: descarte manual sin efecto, ID {m['sofascore_id']} ({m.get('name')}) no está en el universo")
+    watch_cfg = search.get("manual_watchlist") or []
+    unknown_watch = [w for w in watch_cfg if str(w["sofascore_id"]) not in all_ids]
+    for w in unknown_watch:
+        print(f"AVISO: seguimiento sin efecto, ID {w['sofascore_id']} ({w.get('name')}) no está en el universo")
 
     selected = df[df["exclusion_reasons"].isna() | df["is_reference"]].copy()
     selected = selected.sort_values(["is_reference", "minutes_total"], ascending=[False, False])
     discarded = df[df["exclusion_reasons"].notna() & ~df["is_reference"]].sort_values("minutes_total", ascending=False)
     only_scouting = discarded["_reason_codes"].map(lambda cs: bool(cs) and set(cs) <= SCOUTING_CODES)
     scouting_excl = discarded[only_scouting]
+    # Seguimiento: descartados por la búsqueda que el analista quiere ver igual (no los de scouting,
+    # que ya van en su propio CSV). Si un jugador en seguimiento es candidato, ya está en el CSV principal.
+    in_watch = df["sofascore_id"].map(lambda sid: find_by_sofascore_id(sid, watch_cfg) is not None)
+    watch = discarded[in_watch.loc[discarded.index] & ~only_scouting]
+    watch_selected = selected.loc[in_watch.loc[selected.index], "name"].tolist()
 
     EXPORTS_DIR.mkdir(parents=True, exist_ok=True)
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
@@ -202,6 +214,8 @@ def main() -> int:
     selected[out_cols + ["exclusion_reasons"]].to_csv(out_csv, index=False, encoding="utf-8-sig")
     scout_csv = EXPORTS_DIR / f"{name}_excluidos_scouting.csv"
     scouting_excl[out_cols + ["exclusion_reasons"]].to_csv(scout_csv, index=False, encoding="utf-8-sig")
+    watch_csv = EXPORTS_DIR / f"{name}_seguimiento.csv"
+    watch[out_cols + ["exclusion_reasons"]].to_csv(watch_csv, index=False, encoding="utf-8-sig")
     disc_csv = REPORTS_DIR / f"descartados_{name}.csv"
     discarded[["name", "league", "stats_team", "position_group", "positions_detailed", "all_nationalities",
                "market_value", "minutes_total", "exclusion_reasons", "review_flags"] + ident].to_csv(
@@ -220,6 +234,9 @@ def main() -> int:
         "discarded": int(len(discarded)),
         "excluded_scouting_only": int(len(scouting_excl)),
         "manual_exclusions_without_effect": unknown_manual,
+        "watchlist_exported": watch["name"].tolist(),
+        "watchlist_already_selected": watch_selected,
+        "watchlist_without_effect": unknown_watch,
         "exclusion_reason_counts": reason_counts,
         "review_flag_counts": flag_counts,
     }
@@ -248,6 +265,9 @@ def main() -> int:
         print(selected[show].head(top + 1).to_string(index=False))
     print(f"\nCSV: {out_csv.relative_to(PROJECT_ROOT)}")
     print(f"Excluidos de scouting: {scout_csv.relative_to(PROJECT_ROOT)}")
+    if watch_cfg:
+        print(f"Seguimiento ({len(watch)} fuera de la búsqueda: {watch['name'].tolist()}; "
+              f"ya candidatos: {watch_selected}): {watch_csv.relative_to(PROJECT_ROOT)}")
     print(f"Descartados: {disc_csv.relative_to(PROJECT_ROOT)}")
     print(f"Reporte: reports/search_{name}.json")
     return 0

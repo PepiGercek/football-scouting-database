@@ -65,6 +65,12 @@ manual_exclusions:
   - {sofascore_id: 859697,  name: Nicolás Zalazar, reason: "descendió con Aldosivi", date: 2026-12-15}
   - {sofascore_id: 795297,  name: Lucas Martínez Quarta, reason: "es de River", date: 2026-12-15}
 
+# Seguimiento (opcional): jugadores que la búsqueda descarta por un dato (ej. pocos minutos por lesión)
+# pero que se quieren mostrar igual. No entran al ranking: van a exports/<name>_seguimiento.csv y al CSV
+# de gráficos con estado "seguimiento", su puesto equivalente y una nota. No cambian ningún filtro.
+manual_watchlist:
+  - {sofascore_id: 913401, name: Nehuén Pérez, reason: "sonó en Boca; pocos minutos en Porto (lesión, según el analista)", date: 2026-12-15}
+
 output:
   per90: true                   # agrega métricas por 90' (los porcentajes y el rating no se convierten)
   print_top: 25                  # filas a mostrar en pantalla (el CSV siempre tiene la lista completa)

@@ -51,6 +51,18 @@ def parse_nationalities(text) -> set[str]:
     return {n for n in str(text).split(",") if n}
 
 
+def find_by_sofascore_id(sid, entries) -> dict | None:
+    """Busca un jugador en una lista manual del YAML (descartes, seguimiento) por ID de SofaScore.
+    `sid` puede traer varios IDs separados por "|" (un jugador con más de una ficha)."""
+    if is_missing(sid) or not entries:
+        return None
+    by_id = {str(e["sofascore_id"]): e for e in entries}
+    for one_id in str(sid).split("|"):
+        if one_id in by_id:
+            return by_id[one_id]
+    return None
+
+
 def evaluate_player(r, search: dict) -> tuple[list[Issue], list[Issue]]:
     """Aplica las reglas de la búsqueda a un jugador. Devuelve (motivos, flags)."""
     get = r.get
@@ -151,15 +163,10 @@ def evaluate_player(r, search: dict) -> tuple[list[Issue], list[Issue]]:
             reasons.append(("pie_excluido", f"pie {FOOT_ES.get(foot, foot)} excluido{note}"))
 
     # Descartes manuales de scouting (por ID de SofaScore, siempre con motivo)
-    manual = {str(m["sofascore_id"]): m for m in search.get("manual_exclusions") or []}
-    sid = get("sofascore_id")
-    if manual and not is_missing(sid):
-        for one_id in str(sid).split("|"):   # un jugador puede tener más de un ID de SofaScore
-            if one_id in manual:
-                m = manual[one_id]
-                date_txt = f", {m['date']}" if m.get("date") else ""
-                reasons.append(("exclusion_manual", f"descarte manual: {m['reason']}{date_txt}"))
-                break
+    m = find_by_sofascore_id(get("sofascore_id"), search.get("manual_exclusions"))
+    if m:
+        date_txt = f", {m['date']}" if m.get("date") else ""
+        reasons.append(("exclusion_manual", f"descarte manual: {m['reason']}{date_txt}"))
 
     # Flags informativos
     n_comp = get("n_competitions")
