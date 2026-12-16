@@ -144,3 +144,8 @@ Reglas de búsqueda, score y vistas de la base, con datos mínimos escritos a ma
 SofaScore (estadísticas y fichas), Wikidata (nacionalidades y fechas de nacimiento), Opta Power Rankings
 (referencia para los coeficientes de liga). Detalle de cada prueba en [SOURCES_LOG.md](SOURCES_LOG.md).
 Los datos no se publican en este repositorio.
+
+## Licencia
+
+El código se publica bajo licencia [MIT](LICENSE). La licencia cubre solo el código: los datos de cada
+fuente siguen sujetos a los términos de uso de esa fuente.
