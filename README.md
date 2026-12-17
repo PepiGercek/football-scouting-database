@@ -11,7 +11,7 @@ y cómo lo ordena en su propia carpeta, sin tocar el código.
 
 | Proyecto | Pregunta | Configuración | Estado |
 |---|---|---|---|
-| `di_lollo` | ¿Qué central sudamericano reemplaza a Di Lollo en Boca? | [config/projects/di_lollo/](config/projects/di_lollo/) | Ranking y CSV para gráficos listos |
+| `di_lollo` | ¿Qué central sudamericano reemplaza a Di Lollo en Boca? | [config/projects/di_lollo/](config/projects/di_lollo/) | Cerrado (2026-12-17) |
 
 ### Cómo crear un proyecto nuevo
 
