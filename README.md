@@ -4,7 +4,28 @@ Infraestructura local de datos futbolísticos para scouting: recolectar, almacen
 datos de mercado y rendimiento de jugadores, y exportar CSV filtrados listos para analizar.
 La prioridad son los datos, no una app visual: los gráficos se hacen aparte, a partir de los CSV.
 
-## Primer caso: reemplazo de Lautaro Di Lollo (Boca Juniors)
+La base es una sola y sirve para varios **proyectos** (casos de scouting). Cada proyecto define a quién busca
+y cómo lo ordena en su propia carpeta, sin tocar el código.
+
+## Proyectos
+
+| Proyecto | Pregunta | Configuración | Estado |
+|---|---|---|---|
+| `di_lollo` | ¿Qué central sudamericano reemplaza a Di Lollo en Boca? | [config/projects/di_lollo/](config/projects/di_lollo/) | Ranking y CSV para gráficos listos |
+
+### Cómo crear un proyecto nuevo
+
+1. Copiar `config/projects/di_lollo/` a `config/projects/<nuevo>/`.
+2. En `busqueda.yaml` (quién entra): `name`, jugador de referencia, ligas, posición, nacionalidad, edad, valor,
+   minutos y las exclusiones de scouting propias del caso.
+3. En `rol.yaml` (cómo se ordena): `name`, `label`, la ruta `search` a la nueva búsqueda, las métricas y sus pesos.
+4. Correr `06_run_search.py` y `08_score_candidates.py` con los YAML nuevos. Las salidas quedan en
+   `exports/<nuevo>/` y `reports/<nuevo>/`, separadas de las de otros proyectos.
+
+Conviene decidir al principio los criterios del analista (pie, clubes o rivales excluidos, valor, a quién mirar
+igual): cambiarlos a mitad de camino obliga a volver a correr todo.
+
+## Proyecto 1: reemplazo de Lautaro Di Lollo (Boca Juniors)
 
 La pregunta: si Boca vende a Di Lollo, ¿qué centrales sudamericanos podría traer?
 
@@ -38,12 +59,12 @@ python scripts/04_test_wikidata.py --from-stats --position-group Defenders --min
 # 4) Base maestra SQLite, reconstruida desde data/raw/
 python scripts/05_build_database.py
 # 5) Búsqueda (filtros del YAML) y 6) score de rol
-python scripts/06_run_search.py config/searches/candidatos_di_lollo.yaml
-python scripts/08_score_candidates.py config/roles/central_para_boca.yaml
+python scripts/06_run_search.py config/projects/di_lollo/busqueda.yaml
+python scripts/08_score_candidates.py config/projects/di_lollo/rol.yaml
 ```
 
-Toda la lógica de un caso vive en dos YAML: la **búsqueda** (`config/searches/`: quién entra) y el **rol**
-(`config/roles/`: cómo se ordena). Para otro caso se copian, se cambia la referencia y se vuelve a correr.
+Los pasos 1 a 4 son comunes a todos los proyectos (cargan la base); 5 y 6 se corren por proyecto, con la
+**búsqueda** (quién entra) y el **rol** (cómo se ordena) de `config/projects/<proyecto>/`.
 
 | Script | Qué hace |
 |---|---|
@@ -59,11 +80,12 @@ Toda la lógica de un caso vive en dos YAML: la **búsqueda** (`config/searches/
 ## Estructura
 
 ```
-config/          ligas, torneos, coeficientes, búsquedas y roles (nada fijo en el código)
+config/          ligas, torneos y coeficientes (comunes a todos los proyectos)
+config/projects/ un proyecto por carpeta: busqueda.yaml + rol.yaml
 data/raw/        datos originales por fuente, con fecha de extracción
 data/db/         base maestra SQLite
-exports/         CSV finales para análisis
-reports/         cobertura, descartados, reportes de búsqueda y score
+exports/<proyecto>/  CSV finales para análisis
+reports/<proyecto>/  descartados, reportes de búsqueda y score (reports/ también guarda los de descarga)
 scripts/         pasos del pipeline
 src/scouting/    reglas de búsqueda, score y esquema de la base
 tests/           pytest

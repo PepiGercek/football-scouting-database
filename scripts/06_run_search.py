@@ -1,9 +1,9 @@
 """Ejecuta una búsqueda definida en YAML contra la base maestra y exporta candidatos + descartados.
 
 Uso:
-    python scripts/06_run_search.py config/searches/candidatos_di_lollo.yaml
+    python scripts/06_run_search.py config/projects/di_lollo/busqueda.yaml
 
-Salidas:
+Salidas (en exports/<proyecto>/ y reports/<proyecto>/ si el YAML está en config/projects/<proyecto>/):
     exports/<name>.csv                  candidatos (jugador de referencia primero) con flags de revisión
     reports/descartados_<name>.csv      cada jugador excluido con TODOS sus motivos
     reports/search_<name>.json          configuración usada, cobertura de ligas y conteos
@@ -32,13 +32,12 @@ import yaml
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
+from scouting.projects import output_dirs  # noqa: E402
 from scouting.rules import (SCOUTING_CODES, completed_years, evaluate_player, find_by_sofascore_id,
                             parse_positions)  # noqa: E402
 
 DB_PATH = PROJECT_ROOT / "data" / "db" / "scouting.sqlite"
 LEAGUES_PATH = PROJECT_ROOT / "config" / "leagues.yaml"
-EXPORTS_DIR = PROJECT_ROOT / "exports"
-REPORTS_DIR = PROJECT_ROOT / "reports"
 
 # Columnas de sofascore_season_stats que no son métricas
 STATS_META = {"stat_id", "player_id", "competition_season_id", "team_id", "extraction_id",
@@ -80,6 +79,7 @@ def main() -> int:
         print(__doc__)
         return 1
     search_path = Path(sys.argv[1])
+    exports_dir, reports_dir = output_dirs(search_path, PROJECT_ROOT)
     search, leagues = load_config(search_path)
     name, seasons = search["name"], [str(s) for s in search["seasons"]]
     pos_cfg, min_cfg = search["position"], search["minutes"]
@@ -208,15 +208,15 @@ def main() -> int:
     watch = discarded[in_watch.loc[discarded.index] & ~only_scouting]
     watch_selected = selected.loc[in_watch.loc[selected.index], "name"].tolist()
 
-    EXPORTS_DIR.mkdir(parents=True, exist_ok=True)
-    REPORTS_DIR.mkdir(parents=True, exist_ok=True)
-    out_csv = EXPORTS_DIR / f"{name}.csv"
+    exports_dir.mkdir(parents=True, exist_ok=True)
+    reports_dir.mkdir(parents=True, exist_ok=True)
+    out_csv = exports_dir / f"{name}.csv"
     selected[out_cols + ["exclusion_reasons"]].to_csv(out_csv, index=False, encoding="utf-8-sig")
-    scout_csv = EXPORTS_DIR / f"{name}_excluidos_scouting.csv"
+    scout_csv = exports_dir / f"{name}_excluidos_scouting.csv"
     scouting_excl[out_cols + ["exclusion_reasons"]].to_csv(scout_csv, index=False, encoding="utf-8-sig")
-    watch_csv = EXPORTS_DIR / f"{name}_seguimiento.csv"
+    watch_csv = exports_dir / f"{name}_seguimiento.csv"
     watch[out_cols + ["exclusion_reasons"]].to_csv(watch_csv, index=False, encoding="utf-8-sig")
-    disc_csv = REPORTS_DIR / f"descartados_{name}.csv"
+    disc_csv = reports_dir / f"descartados_{name}.csv"
     discarded[["name", "league", "stats_team", "position_group", "positions_detailed", "all_nationalities",
                "market_value", "minutes_total", "exclusion_reasons", "review_flags"] + ident].to_csv(
         disc_csv, index=False, encoding="utf-8-sig")
@@ -240,7 +240,7 @@ def main() -> int:
         "exclusion_reason_counts": reason_counts,
         "review_flag_counts": flag_counts,
     }
-    (REPORTS_DIR / f"search_{name}.json").write_text(
+    (reports_dir / f"search_{name}.json").write_text(
         json.dumps(report, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
 
     # 6) Resumen
@@ -269,7 +269,7 @@ def main() -> int:
         print(f"Seguimiento ({len(watch)} fuera de la búsqueda: {watch['name'].tolist()}; "
               f"ya candidatos: {watch_selected}): {watch_csv.relative_to(PROJECT_ROOT)}")
     print(f"Descartados: {disc_csv.relative_to(PROJECT_ROOT)}")
-    print(f"Reporte: reports/search_{name}.json")
+    print(f"Reporte: {(reports_dir / f'search_{name}.json').relative_to(PROJECT_ROOT)}")
     return 0
 
 

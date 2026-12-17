@@ -10,7 +10,7 @@ import pytest
 
 from scouting.rules import completed_years, evaluate_player, parse_nationalities, parse_positions
 
-# Configuración equivalente a config/searches/candidatos_di_lollo.yaml
+# Configuración equivalente a config/projects/di_lollo/busqueda.yaml
 SEARCH = {
     "position": {"group_prefilter": "Defenders", "any_of": ["DC"], "missing": "keep_flagged"},
     "nationality": {

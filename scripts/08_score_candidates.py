@@ -1,12 +1,12 @@
 """Ordena los candidatos de una búsqueda con un score de rol (no descarta a nadie).
 
 Uso:
-    python scripts/08_score_candidates.py config/roles/central_para_boca.yaml
+    python scripts/08_score_candidates.py config/projects/di_lollo/rol.yaml
 
 Requiere haber corrido antes la búsqueda del rol (scripts/06_run_search.py), que genera
 exports/<búsqueda>.csv. El grupo de comparación (pool) se lee de la base maestra.
 
-Salidas:
+Salidas (en exports/<proyecto>/ y reports/<proyecto>/ si el YAML está en config/projects/<proyecto>/):
     exports/<búsqueda>_score.csv      todos los candidatos (+ referencia) ordenados por score
     exports/<búsqueda>_top<N>.csv     referencia + los N primeros (propuesta para revisión manual)
     exports/<búsqueda>_graficos.csv   referencia + candidatos + excluidos de scouting (pie, descarte manual)
@@ -35,13 +35,12 @@ warnings.simplefilter("ignore", pd.errors.PerformanceWarning)
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
+from scouting.projects import output_dirs  # noqa: E402
 from scouting.rules import FOOT_ES, find_by_sofascore_id, parse_positions  # noqa: E402
 from scouting.scoring import apply_league_coefficients, compute_scores, metric_key  # noqa: E402
 
 DB_PATH = PROJECT_ROOT / "data" / "db" / "scouting.sqlite"
 LEAGUES_PATH = PROJECT_ROOT / "config" / "leagues.yaml"
-EXPORTS_DIR = PROJECT_ROOT / "exports"
-REPORTS_DIR = PROJECT_ROOT / "reports"
 
 
 def read_yaml(path: Path) -> dict:
@@ -148,15 +147,17 @@ def main() -> int:
         print(__doc__)
         return 1
     role_path = Path(sys.argv[1])
+    exports_dir, reports_dir = output_dirs(role_path, PROJECT_ROOT)
     role = yaml.safe_load(role_path.read_text(encoding="utf-8"))
     search = read_yaml(Path(role["search"]))
+    search_exports, _ = output_dirs(Path(role["search"]), PROJECT_ROOT)   # donde el 06 dejó los candidatos
     coef_cfg = read_yaml(Path(role["league_coefficients"]))
     seasons = [str(s) for s in search["seasons"]]
     leagues = search_leagues(search)
     warnings: list[str] = []
 
     # 1) Candidatos (salida de la búsqueda) y pool (base maestra)
-    cand_csv = EXPORTS_DIR / f"{search['name']}.csv"
+    cand_csv = search_exports / f"{search['name']}.csv"
     if not cand_csv.exists():
         print(f"No existe {cand_csv.relative_to(PROJECT_ROOT)}: correr antes scripts/06_run_search.py {role['search']}")
         return 1
@@ -164,14 +165,14 @@ def main() -> int:
         warnings.append(f"La base es más nueva que {cand_csv.name}: conviene re-correr la búsqueda (06)")
     cand = pd.read_csv(cand_csv, dtype={"sofascore_id": str})
     cand["estado"] = cand["is_reference"].astype(bool).map({True: "referencia", False: "candidato"})
-    scout_csv = EXPORTS_DIR / f"{search['name']}_excluidos_scouting.csv"
+    scout_csv = search_exports / f"{search['name']}_excluidos_scouting.csv"
     if scout_csv.exists():
         excl = pd.read_csv(scout_csv, dtype={"sofascore_id": str})
         excl["estado"] = "excluido_scouting"
         cand = pd.concat([cand, excl], ignore_index=True)
     else:
         warnings.append(f"No existe {scout_csv.name}: re-correr la búsqueda (06) para incluir excluidos de scouting")
-    watch_csv = EXPORTS_DIR / f"{search['name']}_seguimiento.csv"
+    watch_csv = search_exports / f"{search['name']}_seguimiento.csv"
     if search.get("manual_watchlist"):
         if watch_csv.exists():
             watch = pd.read_csv(watch_csv, dtype={"sofascore_id": str})
@@ -256,13 +257,13 @@ def main() -> int:
     charts = pd.concat([ranked, excluded], ignore_index=True)
     charts = charts[["rank", "rank_equivalente"] + [c for c in charts.columns if c not in ("rank", "rank_equivalente")]]
 
-    EXPORTS_DIR.mkdir(parents=True, exist_ok=True)
-    REPORTS_DIR.mkdir(parents=True, exist_ok=True)
+    exports_dir.mkdir(parents=True, exist_ok=True)
+    reports_dir.mkdir(parents=True, exist_ok=True)
     top_n = int(role["output"]["top_n"])
-    out_csv = EXPORTS_DIR / f"{search['name']}_score.csv"
-    top_csv = EXPORTS_DIR / f"{search['name']}_top{top_n}.csv"
+    out_csv = exports_dir / f"{search['name']}_score.csv"
+    top_csv = exports_dir / f"{search['name']}_top{top_n}.csv"
     ranked.to_csv(out_csv, index=False, encoding="utf-8-sig")
-    charts_csv = EXPORTS_DIR / f"{search['name']}_graficos.csv"
+    charts_csv = exports_dir / f"{search['name']}_graficos.csv"
     charts.to_csv(charts_csv, index=False, encoding="utf-8-sig")
     ranked[ranked["is_reference"].astype(bool) | (ranked["rank"] <= top_n)].to_csv(
         top_csv, index=False, encoding="utf-8-sig")
@@ -304,7 +305,7 @@ def main() -> int:
         "controls": controls,
         "warnings": warnings,
     }
-    (REPORTS_DIR / f"score_{role['name']}.json").write_text(
+    (reports_dir / f"score_{role['name']}.json").write_text(
         json.dumps(report, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
 
     # 5) Resumen
@@ -363,7 +364,7 @@ def main() -> int:
           f"scouting + {int((excluded['estado'] == 'companero').sum())} compañeros + "
           f"{len(watch_out)} en seguimiento, con nota): "
           f"{charts_csv.relative_to(PROJECT_ROOT)}")
-    print(f"Reporte: reports/score_{role['name']}.json")
+    print(f"Reporte: {(reports_dir / f'score_{role['name']}.json').relative_to(PROJECT_ROOT)}")
     return 0
 
 

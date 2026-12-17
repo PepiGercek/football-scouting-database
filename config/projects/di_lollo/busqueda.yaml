@@ -1,5 +1,6 @@
 # Búsqueda: posibles reemplazantes de Lautaro Di Lollo (DC, Boca Juniors)
-# Ejecutar: python scripts/06_run_search.py config/searches/candidatos_di_lollo.yaml
+# Ejecutar: python scripts/06_run_search.py config/projects/di_lollo/busqueda.yaml
+# Salidas: exports/di_lollo/ y reports/di_lollo/
 
 name: candidatos_di_lollo
 

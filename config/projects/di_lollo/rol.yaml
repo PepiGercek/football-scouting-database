@@ -1,7 +1,7 @@
 # Perfil de rol: "central para Boca" (llegar y rendir: dominio aéreo, defensa del área, salida larga).
 # Nota: Gustavo Gómez NO es la vara estadística de este perfil (su valor -jerarquía, títulos,
 # Libertadores- no está en estas métricas de liga local); queda como control para mostrar el contraste.
-# Ejecutar: python scripts/08_score_candidates.py config/roles/central_para_boca.yaml
+# Ejecutar: python scripts/08_score_candidates.py config/projects/di_lollo/rol.yaml
 # (antes correr scripts/06_run_search.py con la búsqueda indicada en `search`).
 #
 # El score ORDENA a los candidatos de la búsqueda; no descarta a nadie (eso lo hacen los filtros).
@@ -25,7 +25,7 @@
 
 name: central_para_boca
 label: Central para Boca (reemplazo de Di Lollo)
-search: config/searches/candidatos_di_lollo.yaml     # candidatos = exports/<name de la búsqueda>.csv
+search: config/projects/di_lollo/busqueda.yaml     # candidatos = exports/di_lollo/<name de la búsqueda>.csv
 league_coefficients: config/league_coefficients.yaml
 
 # Grupo de comparación: TODOS los centrales de las ligas/temporadas de la búsqueda (sin las ligas
