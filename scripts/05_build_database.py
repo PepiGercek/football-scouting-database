@@ -4,6 +4,7 @@ No descarga nada: lee data/raw/ y carga
   - estadísticas de liga de SofaScore    data/raw/sofascore/<liga>/<temporada>/*.csv + .meta.json
   - fichas de jugador de SofaScore       data/raw/sofascore/players/<id>.json
   - cruces de Wikidata                   data/raw/wikidata/*_sofascore_lookup.json
+  - exportaciones de Wyscout (Excel)     data/raw/wyscout/*.xlsx + .meta.json (ver src/scouting/wyscout.py)
 
 Reconstrucción completa: borra la base y la vuelve a crear desde src/scouting/db/schema.sql.
 Se puede ejecutar cuantas veces se quiera; el resultado depende solo de lo que haya en data/raw/.
@@ -27,6 +28,10 @@ SCHEMA_PATH = PROJECT_ROOT / "src" / "scouting" / "db" / "schema.sql"
 DB_PATH = PROJECT_ROOT / "data" / "db" / "scouting.sqlite"
 SOFA_RAW = PROJECT_ROOT / "data" / "raw" / "sofascore"
 WIKI_RAW = PROJECT_ROOT / "data" / "raw" / "wikidata"
+WYSCOUT_RAW = PROJECT_ROOT / "data" / "raw" / "wyscout"
+
+sys.path.insert(0, str(PROJECT_ROOT / "src"))
+from scouting.wyscout import split_export  # noqa: E402
 
 # sqlite3 no sabe guardar tipos de numpy
 sqlite3.register_adapter(np.int64, int)
@@ -253,6 +258,41 @@ class Loader:
                 self.warnings.append(f"{path.name}: {not_found} IDs de SofaScore de Wikidata sin jugador en la base")
             print(f"  wikidata: {rel(path)} ({len(bindings)} filas)")
 
+    def load_wyscout(self):
+        """Excel de Wyscout + ficha .meta.json (origen, hoja, fecha). Sin ID de jugador: player_id queda NULL."""
+        metas = sorted(WYSCOUT_RAW.glob("*.meta.json"))
+        for meta_path in metas:
+            meta = json.loads(meta_path.read_text(encoding="utf-8"))
+            xlsx = meta_path.parent / meta["file"]
+            df = pd.read_excel(xlsx, sheet_name=meta.get("sheet", 0))   # requiere openpyxl
+            rows, metrics, warns = split_export(df, meta.get("defaults"))
+            self.warnings += [f"{xlsx.name}: {w}" for w in warns]
+            ext_id = self.extraction(
+                source="wyscout", dataset=meta.get("dataset", "player_season_export"), collector="excel_export",
+                method=f"hoja {meta.get('sheet', 0)}", extracted_at_utc=meta["extracted_at_utc"],
+                raw_path=rel(xlsx), row_count=len(rows),
+            )
+            cols = ["player_name_reported", "current_team_reported", "positions", "position_groups", "age",
+                    "market_value", "contract_until", "birth_country", "passport_countries", "preferred_foot",
+                    "height_cm", "weight_kg", "on_loan", "matches_played", "minutes_played"]
+            sql = (f"INSERT INTO wyscout_player_seasons (competition_season_id, team_id, extraction_id, "
+                   f"{', '.join(cols)}) VALUES ({', '.join('?' for _ in range(len(cols) + 3))})")
+            row_ids = {}
+            for r in rows.to_dict(orient="records"):
+                comp_id = self.competition("wyscout", r["competition"], r["competition"])
+                cs_id = self.season(comp_id, r["season_label"], "wyscout", f"{r['competition']}|{r['season_label']}")
+                team = r["stats_team_reported"]
+                team_id = None if team is None else self._get_or_create("team", "wyscout", team, team)
+                cur = self.con.execute(sql, [cs_id, team_id, ext_id] + [clean(r[c]) for c in cols])
+                row_ids[r["row_key"]] = cur.lastrowid
+            self.con.executemany(
+                "INSERT INTO wyscout_metrics (ws_row_id, metric, value) VALUES (?,?,?)",
+                [(row_ids[k], m, clean(v)) for k, m, v in metrics.itertuples(index=False)],
+            )
+            print(f"  wyscout: {rel(xlsx)} ({len(rows)} filas, {metrics['metric'].nunique()} métricas)")
+        if not metas:
+            print("  wyscout: sin exportaciones en data/raw/wyscout/")
+
 
 def main() -> int:
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
@@ -266,6 +306,7 @@ def main() -> int:
     loader.load_sofascore_stats()
     loader.load_sofascore_profiles()
     loader.load_wikidata()
+    loader.load_wyscout()
     con.commit()
 
     q = lambda sql: con.execute(sql).fetchall()
@@ -281,6 +322,10 @@ def main() -> int:
     print("Conflictos de fecha de nacimiento:", q("SELECT COUNT(*) FROM v_dob_conflicts")[0][0])
     print("Jugadores con minutos en más de una competición (2026):",
           q("SELECT COUNT(*) FROM v_player_minutes WHERE season_label='2026' AND n_competitions > 1")[0][0])
+
+    ws = q("SELECT competition, season_label, COUNT(*), SUM(player_id IS NULL) FROM v_wyscout_latest GROUP BY 1, 2")
+    if ws:
+        print("Wyscout (competición, temporada, filas, sin vincular a players):", ws)
 
     print("\nControl Di Lollo:")
     row = con.execute("""

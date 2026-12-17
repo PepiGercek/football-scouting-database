@@ -56,7 +56,7 @@ python scripts/07_sofascore_collect.py --group conmebol_primera
 python scripts/02_sofascore_player_profiles.py --all --position-group Defenders --min-minutes 300 --max-requests 300 --max-age-days 30
 # 3) Segunda fuente: Wikidata (nacionalidades múltiples, fecha de nacimiento)
 python scripts/04_test_wikidata.py --from-stats --position-group Defenders --min-minutes 300
-# 4) Base maestra SQLite, reconstruida desde data/raw/
+# 4) Base maestra SQLite, reconstruida desde data/raw/ (incluye las exportaciones de Wyscout en data/raw/wyscout/)
 python scripts/05_build_database.py
 # 5) Búsqueda (filtros del YAML) y 6) score de rol
 python scripts/06_run_search.py config/projects/di_lollo/busqueda.yaml
@@ -72,7 +72,7 @@ Los pasos 1 a 4 son comunes a todos los proyectos (cargan la base); 5 y 6 se cor
 | `02_sofascore_player_profiles.py` | Fichas de jugador de SofaScore, incrementales, con tope de consultas por corrida |
 | `03_build_pilot_csv.py` | Cruce del piloto (estadísticas + fichas); histórico |
 | `04_test_wikidata.py` | Cruce con Wikidata por ID de SofaScore: ciudadanías múltiples y fecha de nacimiento |
-| `05_build_database.py` | Reconstruye `data/db/scouting.sqlite` con el esquema de `src/scouting/db/schema.sql` |
+| `05_build_database.py` | Reconstruye `data/db/scouting.sqlite` con el esquema de `src/scouting/db/schema.sql`: SofaScore, Wikidata y exportaciones de Wyscout |
 | `06_run_search.py` | Aplica una búsqueda y exporta candidatos, descartados con todos sus motivos, excluidos de scouting y seguimiento |
 | `07_sofascore_collect.py` | Recolector de estadísticas: pide las temporadas a la fuente, guarda las respuestas originales |
 | `08_score_candidates.py` | Score de rol por liga + coeficientes, top N, CSV para gráficos y reporte |
@@ -159,11 +159,13 @@ python -m pip install -r requirements.txt
 python -m pytest -q
 ```
 
-Reglas de búsqueda, score y vistas de la base, con datos mínimos escritos a mano (no requieren la base ni internet).
+Reglas de búsqueda, score, proyectos, carga de Wyscout y vistas de la base, con datos mínimos escritos a mano
+(no requieren la base ni internet).
 
 ## Fuentes
 
-SofaScore (estadísticas y fichas), Wikidata (nacionalidades y fechas de nacimiento), Opta Power Rankings
+SofaScore (estadísticas y fichas), Wikidata (nacionalidades y fechas de nacimiento), Wyscout (exportaciones en
+Excel del ascenso argentino: tablas aparte, sin mezclar métricas con SofaScore), Opta Power Rankings
 (referencia para los coeficientes de liga). Detalle de cada prueba en [SOURCES_LOG.md](SOURCES_LOG.md).
 Los datos no se publican en este repositorio.
 

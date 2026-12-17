@@ -189,6 +189,45 @@ CREATE TABLE sofascore_season_stats (
     UNIQUE (extraction_id, player_id, team_id)
 );
 
+-- -------------------------------------------------------------------------------------
+-- Wyscout: exportaciones en Excel (búsqueda avanzada). Ver src/scouting/wyscout.py.
+-- El Excel no trae ID de jugador ni fecha de nacimiento: player_id queda NULL hasta tener un
+-- cruce verificado con otra fuente. Equipos y competiciones se identifican por nombre.
+-- Edad, altura, peso y valor en 0 en el Excel = faltante (NULL aquí).
+-- -------------------------------------------------------------------------------------
+CREATE TABLE wyscout_player_seasons (
+    ws_row_id              INTEGER PRIMARY KEY,
+    player_id              INTEGER REFERENCES players(player_id),   -- NULL = sin vincular
+    competition_season_id  INTEGER NOT NULL REFERENCES competition_seasons(competition_season_id),
+    team_id                INTEGER REFERENCES teams(team_id),        -- equipo de esos minutos
+    extraction_id          INTEGER NOT NULL REFERENCES extractions(extraction_id),
+    player_name_reported   TEXT NOT NULL,                            -- tal cual Wyscout (a veces abreviado: "B. Costella")
+    current_team_reported  TEXT,                                     -- equipo actual según Wyscout
+    positions              TEXT,                                     -- 'LCB, LB' (orden de Wyscout)
+    position_groups        TEXT,                                     -- columna agregada al Excel: 'defensoresCentrales', ...
+    age                    INTEGER,
+    market_value           REAL,
+    contract_until         TEXT,
+    birth_country          TEXT,
+    passport_countries     TEXT,                                     -- 'Argentina, Italy' (nombres, no ISO)
+    preferred_foot         TEXT,                                     -- 'Right' | 'Left' | 'Both' (formato SofaScore)
+    height_cm              INTEGER,
+    weight_kg              INTEGER,
+    on_loan                INTEGER,                                  -- 1 / 0
+    matches_played         INTEGER,
+    minutes_played         INTEGER,
+    UNIQUE (extraction_id, player_name_reported, team_id)
+);
+
+-- Métricas en formato largo: el nombre es el original de Wyscout ('Progressive passes per 90', ...).
+-- value NULL = la columna vino en la exportación pero la celda estaba vacía.
+CREATE TABLE wyscout_metrics (
+    ws_row_id  INTEGER NOT NULL REFERENCES wyscout_player_seasons(ws_row_id),
+    metric     TEXT NOT NULL,
+    value      REAL,
+    PRIMARY KEY (ws_row_id, metric)
+);
+
 -- Fase 2: minutos por partido (para calcular año calendario y últimos 365 días)
 CREATE TABLE player_match_minutes (
     player_id              INTEGER NOT NULL REFERENCES players(player_id),
@@ -217,6 +256,23 @@ WITH ranked AS (
 SELECT s.*
 FROM sofascore_season_stats s
 JOIN ranked r ON r.extraction_id = s.extraction_id AND r.rn = 1;
+
+-- Wyscout: filas de la exportación más reciente de cada competición y temporada.
+-- Un mismo Excel puede traer varias competiciones (la extracción es el archivo), por eso se ordena por fila.
+CREATE VIEW v_wyscout_latest AS
+WITH ranked AS (
+    SELECT w.ws_row_id,
+           DENSE_RANK() OVER (PARTITION BY w.competition_season_id
+                              ORDER BY e.extracted_at_utc DESC, e.extraction_id DESC) AS rk
+    FROM wyscout_player_seasons w
+    JOIN extractions e ON e.extraction_id = w.extraction_id
+)
+SELECT w.*, c.name AS competition, cs.season_label, t.name AS stats_team
+FROM wyscout_player_seasons w
+JOIN ranked r ON r.ws_row_id = w.ws_row_id AND r.rk = 1
+JOIN competition_seasons cs ON cs.competition_season_id = w.competition_season_id
+JOIN competitions c ON c.competition_id = cs.competition_id
+LEFT JOIN teams t ON t.team_id = w.team_id;
 
 -- Minutos sumados por jugador y temporada, entre ligas y clubes (ej. Racing + Cruzeiro)
 CREATE VIEW v_player_minutes AS

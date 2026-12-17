@@ -319,7 +319,7 @@ Clausura 2026, Big 5 + LaLiga 2 en 25/26 y 26/27. Entre 35 y 82 s por temporada 
 
 ## 2026-12-14 — Coeficientes por liga para el score de rol ✅ (criterio propio + Opta como referencia)
 
-- Para qué: con el score normalizado por liga (`config/roles/central_para_boca.yaml`), el mejor central de cada
+- Para qué: con el score normalizado por liga (`config/projects/di_lollo/rol.yaml`), el mejor central de cada
   liga queda igual; el coeficiente de liga (`config/league_coefficients.yaml`) corrige por nivel.
 - **Valor de mercado mediano por liga: descartado.** Mide poder económico, no nivel (ponía MLS y Liga MX por
   encima de Argentina).
@@ -336,6 +336,26 @@ Clausura 2026, Big 5 + LaLiga 2 en 25/26 y 26/27. Entre 35 y 82 s por temporada 
 - **KickAlgor, ranking CONMEBOL** (por resultados en copas internacionales): visto solo en resultados de
   búsqueda, sin leerlo directamente. Útil como control del orden dentro de Sudamérica.
 - **Paper Glicko-2** (arXiv 2310.11459, 2023): ratings de ligas de Europa y Sudamérica; referencia de método.
+
+## 2026-12-17 — Wyscout (exportación en Excel) ✅ fuente separada, sin ID de jugador
+
+- Origen: exportación de una cuenta de Wyscout ("búsqueda avanzada"), recibida como Excel. Uso: análisis propio;
+  **no publicar los datos en bruto** (la licencia de Wyscout suele prohibir redistribuirlos). El archivo vive en
+  `data/raw/wyscout/` (ignorado por Git) con una ficha `.meta.json` de origen.
+- Contenido: ascenso argentino 2026, **2.327 filas** (B Nacional 917, Federal A 851, B Metropolitana 559),
+  95 equipos, **113 métricas** con nombres originales de Wyscout. Trae métricas que SofaScore no tiene:
+  pases progresivos, xG/xA, acciones defensivas ajustadas por posesión (PAdj), duelos defensivos y ofensivos
+  separados, carreras progresivas, pases al último tercio.
+- **Sin ID de jugador ni fecha de nacimiento**, y nombres a veces abreviados ("B. Costella"). Las filas se cargan
+  sin vincular a `players` (`player_id` NULL); un cruce con SofaScore tendrá que ser por nombre + equipo + edad
+  y verificado a mano. El ascenso casi no está en SofaScore (solo se cargó Primera).
+- **0 = sin dato** en edad (46), altura (1.167), peso (1.410) y valor de mercado (1.833 de 2.327): se cargan como
+  NULL. "unknown" en pie (1.107) y pasaporte también. En las métricas el 0 es real y la celda vacía es faltante.
+- El Excel trae columnas agregadas después de exportar (competencia, año, puestos) y hojas por puesto con
+  percentiles y puntajes calculados por terceros: se guardan en el archivo crudo pero **no se cargan**.
+- Base: tablas `wyscout_player_seasons` (una fila por jugador-equipo-competencia) y `wyscout_metrics` (formato
+  largo), vista `v_wyscout_latest`. Las métricas no se mezclan con las de SofaScore (definiciones distintas).
+- Requiere `openpyxl` (agregado a `requirements.txt`).
 
 ## Pendientes (actualizado 2026-12-15)
 

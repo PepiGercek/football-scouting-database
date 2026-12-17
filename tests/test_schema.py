@@ -100,3 +100,32 @@ def test_conflicto_de_fecha_de_nacimiento(con):
             VALUES (1, 'sofascore', 3, '2026-12-11', '1992-08-18'), (1, 'wikidata', 4, '2026-12-11', '1992-08-19');
     """)
     assert con.execute("SELECT diff_days FROM v_dob_conflicts WHERE player_id = 1").fetchone() == (1,)
+
+
+# ---------- Wyscout ----------
+def test_wyscout_usa_la_exportacion_mas_reciente_por_competicion(con):
+    # Un Excel viejo con Liga A y Liga B, y uno nuevo solo con Liga A: Liga B sigue saliendo del viejo
+    con.executescript("""
+        INSERT INTO extractions (extraction_id, source, dataset, extracted_at_utc, raw_path)
+            VALUES (6, 'wyscout', 'player_season_export', '2026-12-01T00:00:00+00:00', 'viejo.xlsx'),
+                   (7, 'wyscout', 'player_season_export', '2026-12-17T00:00:00+00:00', 'nuevo.xlsx');
+        INSERT INTO wyscout_player_seasons (competition_season_id, team_id, extraction_id, player_name_reported,
+                                            minutes_played)
+            VALUES (10, 100, 6, 'J. Viejo', 500), (20, 200, 6, 'J. LigaB', 700), (10, 100, 7, 'J. Viejo', 900);
+    """)
+    rows = con.execute("SELECT competition, player_name_reported, minutes_played, player_id "
+                       "FROM v_wyscout_latest ORDER BY competition").fetchall()
+    assert rows == [("Liga A", "J. Viejo", 900, None), ("Liga B", "J. LigaB", 700, None)]
+
+
+def test_wyscout_metrica_vacia_es_null(con):
+    con.executescript("""
+        INSERT INTO extractions (extraction_id, source, dataset, extracted_at_utc, raw_path)
+            VALUES (6, 'wyscout', 'player_season_export', '2026-12-17T00:00:00+00:00', 'x.xlsx');
+        INSERT INTO wyscout_player_seasons (ws_row_id, competition_season_id, extraction_id, player_name_reported)
+            VALUES (1, 10, 6, 'J. Uno');
+        INSERT INTO wyscout_metrics (ws_row_id, metric, value)
+            VALUES (1, 'Progressive passes per 90', NULL), (1, 'Passes per 90', 0);
+    """)
+    vals = dict(con.execute("SELECT metric, value FROM wyscout_metrics WHERE ws_row_id = 1").fetchall())
+    assert vals == {"Progressive passes per 90": None, "Passes per 90": 0.0}
