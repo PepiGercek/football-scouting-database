@@ -1,0 +1,54 @@
+# Rol: Central para Rosario Central (opción b, equilibrado)
+# Ejecutar (después del 06): python scripts/08_score_candidates.py config/projects/rosario_central/rol_b_pesos_central.yaml
+# Método: ver src/scouting/scoring.py y el encabezado de config/projects/di_lollo/rol.yaml.
+# El 08 nombra los CSV según la búsqueda: copiarlos a exports/rosario_central/opcion_b/ antes de correr otro rol.
+# El score depende de estos pesos y no mide proyección (cuidado al leer juveniles).
+
+name: central_para_rosario_central_b
+label: Central para Rosario Central (opción b, equilibrado)
+search: config/projects/rosario_central/busqueda.yaml
+league_coefficients: config/league_coefficients.yaml
+
+pool:
+  positions_any_of: [DC]
+  min_minutes: 900
+  small_pool_warning: 50
+  small_league_warning: 25
+
+score:
+  normalize: league
+  min_weight_coverage: 0.8       # Uruguay no llega (faltan 4 métricas): queda sin score, listar aparte
+
+teammates:                       # comparación de Ávila con los otros centrales de Central
+  team: Rosario Central
+  min_minutes: 300
+
+output:
+  top_n: 15
+  print_top: 25
+
+controls:
+  - {sofascore_id: 2048634, name: Ignacio Ovando}
+  - {sofascore_id: 877400, name: Facundo Mallo}
+
+metrics:
+  # Juego aéreo
+  - {label: Duelos aéreos ganados /90, category: Juego aéreo, column: aerialDuelsWon, per90: true, weight: 2}
+  - {label: Duelos aéreos ganados %, category: Juego aéreo, column: aerialDuelsWonPercentage, per90: false, weight: 3}
+  # Defensa del área
+  - {label: Despejes /90, category: Defensa del área, column: clearances, per90: true, weight: 2}
+  - {label: Intercepciones /90, category: Defensa del área, column: interceptions, per90: true, weight: 3}
+  - {label: Remates bloqueados /90, category: Defensa del área, column: blockedShots, per90: true, weight: 1}
+  - {label: Entradas /90, category: Defensa del área, column: tackles, per90: true, weight: 1}
+  # Duelos 1 vs 1
+  - {label: Duelos en el piso ganados %, category: Duelos 1 vs 1, column: groundDuelsWonPercentage, per90: false, weight: 3}
+  - {label: Veces regateado /90, category: Duelos 1 vs 1, column: dribbledPast, per90: true, weight: 3, invert: true}
+  # Salida
+  - {label: Pases largos precisos /90, category: Salida, column: accurateLongBalls, per90: true, weight: 2}
+  - {label: Pases largos precisos %, category: Salida, column: accurateLongBallsPercentage, per90: false, weight: 1}
+  - {label: Pases precisos %, category: Salida, column: accuratePassesPercentage, per90: false, weight: 1}
+  - {label: Pases precisos al último tercio /90, category: Salida, column: accurateFinalThirdPasses, per90: true, weight: 1}
+  # Errores
+  - {label: Errores que terminan en remate o gol /90, category: Errores, columns: [errorLeadToShot, errorLeadToGoal], per90: true, weight: 1, invert: true}
+  # Gol (peso 0 = se muestra, no suma)
+  - {label: Goles /90, category: Gol, column: goals, per90: true, weight: 0}

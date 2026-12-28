@@ -12,6 +12,7 @@ y cómo lo ordena en su propia carpeta, sin tocar el código.
 | Proyecto | Pregunta | Configuración | Estado |
 |---|---|---|---|
 | `di_lollo` | ¿Qué central sudamericano reemplaza a Di Lollo en Boca? | [config/projects/di_lollo/](config/projects/di_lollo/) | Cerrado (2026-12-17) |
+| `rosario_central` | ¿Qué centrales de hasta 4 M€ pueden cubrir a Ávila, Mallo y Ovando? | [config/projects/rosario_central/](config/projects/rosario_central/) | Datos cerrados (2026-12-28), pieza en curso |
 
 ### Cómo crear un proyecto nuevo
 
@@ -46,6 +47,51 @@ La pregunta: si Boca vende a Di Lollo, ¿qué centrales sudamericanos podría tr
 
 Resultado: 151 candidatos ordenados por score, un top 15 sugerido por los datos y un CSV para gráficos.
 La selección final, los radares y las conclusiones se arman en un proyecto aparte.
+
+## Proyecto 2: centrales para Rosario Central
+
+La pregunta: ¿qué centrales de hasta 4 M€ pueden cubrir a Gastón Ávila (zurdo), Facundo Mallo e Ignacio Ovando
+(diestros)? Las salidas las aporta el analista: no están verificadas en la base.
+
+- **Universo:** centrales CONMEBOL sin brasileños, de 35 años o menos, de 0,5 a 4 M€ (sin tolerancia) y más de
+  900 minutos, en las ligas cargadas para el proyecto 1. Se excluye a los de Rosario Central y Newell's.
+  Zurdos y diestros se leen por separado.
+- **Referencia:** Ávila. Mallo y Ovando van como controles.
+- **Pesos:** se compararon los de Boca (`rol_a_pesos_boca.yaml`) con unos equilibrados
+  (`rol_b_pesos_central.yaml`), que dan más peso al corte y al mano a mano. Se eligieron los segundos; `rol.yaml`
+  es el definitivo.
+- **Resultado:** 172 candidatos, 11 sin score.
+- **Preseleccionados**, los 8 primeros de cada pie:
+  - Zurdos: Juan Ignacio Díaz, Mateo Carabajal, Bruno Amione, Felipe Sánchez, Franco Vázquez, Ronny Biojo
+    (ambidiestro), Fernando Álvarez y César Haydar.
+  - Diestros: Kevin Jappert, Danilo Arboleda, Nicolás Zalazar, Alan Barrionuevo, Jackson Porozo, Anderson
+    Angulo, Stiven Barreiro y Manuel Capasso.
+
+**Advertencias**
+- El valor es una estimación de SofaScore, no el precio de venta.
+- Las métricas son solo de la liga local, sin copas. No están cargados Paraguay ni el Clausura colombiano.
+- El score compara a cada central con los de su liga y aplica un coeficiente propio, ordenado según Opta Power
+  Rankings. Depende de los pesos y no mide proyección: importa al leer a juveniles como Ovando.
+- La liga uruguaya no trae intercepciones, entradas, % de duelos en el piso ni errores. Esos 11 candidatos no
+  llegan a la cobertura mínima (80% del peso) y quedan sin score, listados aparte.
+- Mallo jugó 937 minutos: muestra chica.
+
+**Qué quedó hecho y dónde**
+- Búsqueda y score: `exports/rosario_central/` y `reports/rosario_central/`. En `opcion_a/` y `opcion_b/` está la
+  comparación de pesos, con los valores anteriores a la actualización.
+- El 28/12/2026 se actualizaron 33 fichas (los 15 primeros de cada pie, Ávila, Mallo y Ovando). Las anteriores
+  están en `data/raw/sofascore/players_historial/2026-12-28/`. Las estadísticas siguen siendo del 11 al 14/12/2026.
+- Los gráficos y el borrador del hilo se hacen en un proyecto aparte.
+
+```powershell
+# Actualizar solo algunos jugadores (IDs de SofaScore); --tag nombra las salidas
+python scripts/02_sofascore_player_profiles.py --tag rosario_central_preseleccion --max-age-days 1 --max-requests 33 --ids 896624 896623
+python scripts/05_build_database.py
+python scripts/06_run_search.py config/projects/rosario_central/busqueda.yaml
+python scripts/08_score_candidates.py config/projects/rosario_central/rol.yaml
+```
+
+**Próximo paso:** confirmar en otra fuente contratos, lesiones y salidas, y completar las justificaciones del hilo.
 
 ## Cómo funciona (pipeline)
 

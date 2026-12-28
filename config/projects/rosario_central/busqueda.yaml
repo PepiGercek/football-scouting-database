@@ -1,0 +1,57 @@
+# Búsqueda: centrales para Rosario Central (hasta tres lugares: Ávila, zurdo; Mallo y Ovando, diestros)
+# Ejecutar: python scripts/06_run_search.py config/projects/rosario_central/busqueda.yaml
+# Salidas: exports/rosario_central/ y reports/rosario_central/
+# Valor: estimación de SofaScore, no precio de venta. Métricas: solo liga local, sin copas.
+
+name: candidatos_rosario_central
+
+reference_player:
+  sofascore_id: 975526           # Gastón Ávila (zurdo): solo marca la fila, no cambia scores
+
+seasons: ["2026", "25/26", "26/27"]
+league_groups: [conmebol_primera, norteamerica, europa_tier1, europa_tier2]
+exclude_leagues: [Bolivia Division Profesional, Venezuela Primera Division]
+
+exclude_current_teams:
+  - Rosario Central
+  - Rosario Central Reserve
+  - Rosario Central U17
+  - Rosario Central U20
+  - "Newell's Old Boys"          # rival: criterio del analista (los ex Newell's no se detectan con esta base)
+
+position:
+  group_prefilter: Defenders
+  any_of: [DC]
+  missing: keep_flagged
+
+nationality:
+  include_any: [ARG, BOL, BRA, CHL, COL, ECU, PER, PRY, URY, VEN]   # CONMEBOL
+  exclude_any: [BRA]             # también dobles nacionalidades
+  unverified: keep_flagged
+
+age:
+  max: 35
+  missing: keep_flagged
+
+market_value:
+  max: 4000000
+  min: 500000
+  currency: EUR
+  tolerance_pct: 0               # 4 M€ es el techo
+  missing: keep_flagged
+
+minutes:
+  min: 900                       # estrictamente mayor
+  window: season
+  sum_across_competitions: true
+
+preferred_foot:
+  exclude: []                    # entran todos; solo avisa si falta el dato
+  missing: keep_flagged
+
+manual_exclusions: []
+manual_watchlist: []
+
+output:
+  per90: true
+  print_top: 25
