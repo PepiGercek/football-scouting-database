@@ -17,6 +17,10 @@ Uso:
     python scripts/02_sofascore_player_profiles.py --all --position-group Defenders --min-minutes 300
     python scripts/02_sofascore_player_profiles.py --all --position-group Defenders --min-minutes 300 --limit 5
     python scripts/02_sofascore_player_profiles.py --all --position-group Defenders --min-minutes 300 --max-requests 800
+    python scripts/02_sofascore_player_profiles.py --tag mi_preseleccion --max-age-days 1 --ids 975526 877400
+
+Con --ids se piden solo esos jugadores (sin leer estadísticas); --tag da nombre al CSV y al reporte.
+Ojo: descargar de nuevo una ficha pisa la anterior en players/<id>.json (copiarla antes si se quiere comparar).
 
 Bloqueos: si SofaScore responde 403/challenge --max-blocked veces seguidas (default 5), el script se detiene
 solo y guarda lo descargado. Relanzar más tarde con el mismo comando.
@@ -132,6 +136,8 @@ def flatten(record: dict) -> dict:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--all", action="store_true", help="Todas las ligas/temporadas descargadas")
+    parser.add_argument("--ids", type=int, nargs="+", help="Solo estos IDs de SofaScore (requiere --tag)")
+    parser.add_argument("--tag", help="Nombre de las salidas cuando se usa --ids")
     parser.add_argument("--league")
     parser.add_argument("--season")
     parser.add_argument("--position-group", choices=POSITION_GROUPS, help="Filtrar por grupo de posición")
@@ -144,13 +150,22 @@ def main() -> int:
     parser.add_argument("--max-blocked", type=int, default=5,
                         help="Detenerse tras N bloqueos seguidos de SofaScore (403/challenge). Default 5")
     args = parser.parse_args()
-    if args.all == bool(args.league or args.season) or (not args.all and not (args.league and args.season)):
-        parser.error("usar --all, o bien --league y --season")
+    if bool(args.ids) != bool(args.tag):
+        parser.error("--ids y --tag van juntos")
+    if args.ids:
+        if args.all or args.league or args.season or args.position_group or args.min_minutes:
+            parser.error("--ids no se combina con --all, --league, --season, --position-group ni --min-minutes")
+    elif args.all == bool(args.league or args.season) or (not args.all and not (args.league and args.season)):
+        parser.error("usar --all, o bien --league y --season, o bien --ids y --tag")
 
     # 1) Selección de jugadores desde el/los CSV de estadísticas
-    stats_paths = all_latest_stats_csvs() if args.all else [latest_stats_csv(args.league, args.season)]
-    ids, seen = [], set()
-    print("Estadísticas:")
+    if args.ids:
+        stats_paths = []
+    else:
+        stats_paths = all_latest_stats_csvs() if args.all else [latest_stats_csv(args.league, args.season)]
+    ids, seen = list(dict.fromkeys(args.ids or [])), set()
+    if stats_paths:
+        print("Estadísticas:")
     for path in stats_paths:
         selected = select_ids(path, args.position_group, args.min_minutes)
         if selected is None:
@@ -228,8 +243,11 @@ def main() -> int:
             rows.append(flatten(json.loads(path.read_text(encoding="utf-8"))))
     profiles = pd.DataFrame(rows)
 
-    scope = ["all"] if args.all else [slugify(args.league), slugify(args.season)]
-    tag = "_".join(scope + [(args.position_group or "allpositions").lower()])
+    if args.ids:
+        tag = slugify(args.tag)
+    else:
+        scope = ["all"] if args.all else [slugify(args.league), slugify(args.season)]
+        tag = "_".join(scope + [(args.position_group or "allpositions").lower()])
     PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     out_csv = PROCESSED_DIR / f"player_profiles_{tag}.csv"
